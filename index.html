@@ -1,0 +1,335 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta
+      name="viewport"
+      content="width=device-width, initial-scale=1.0, viewport-fit=cover"
+    />
+    <meta name="theme-color" content="#15241c" />
+    <title>Bridge Gym — Cozy Contract Bridge</title>
+    <link rel="stylesheet" href="./src/styles.css" />
+  </head>
+  <body>
+    <canvas id="scene-canvas" aria-label="3D Bridge Table"></canvas>
+
+    <!-- MAIN MENU (shown over orbiting 3D Sculta table) -->
+    <main id="menu-screen" class="screen-overlay menu-screen" aria-label="Main Menu">
+      <div class="menu-card">
+        <header class="menu-header">
+          <div class="brand-badge">♣ ♦ ♥ ♠</div>
+          <h1 class="brand-title">Bridge Gym</h1>
+          <p class="brand-subtitle">Cozy solo Contract Bridge against charming club regulars</p>
+        </header>
+
+        <div class="quick-play-row">
+          <button type="button" id="btn-quick-play" class="btn btn-primary btn-lg">
+            Deal Cards
+          </button>
+          <div class="menu-secondary-btns">
+            <button type="button" id="btn-open-stats" class="btn btn-soft">Stats &amp; Records</button>
+            <button type="button" id="btn-open-settings" class="btn btn-soft">Settings</button>
+          </div>
+        </div>
+
+        <section class="setup-panel" aria-label="Table Setup">
+          <div class="setup-section-head">
+            <h2>Table &amp; Match Setup</h2>
+            <button type="button" id="btn-shuffle-table" class="btn btn-ghost btn-sm">
+              Shuffle Bots
+            </button>
+          </div>
+
+          <div class="setup-grid">
+            <div class="setup-group">
+              <span class="field-label">Match Format</span>
+              <div class="segmented" id="seg-format" role="group" aria-label="Match Format">
+                <button type="button" data-format="single">Single Hand</button>
+                <button type="button" data-format="chicago">Chicago (4)</button>
+                <button type="button" data-format="rubber">Rubber</button>
+              </div>
+            </div>
+
+            <div class="setup-group">
+              <span class="field-label">Bot Difficulty</span>
+              <div class="segmented" id="seg-difficulty" role="group" aria-label="Bot Difficulty">
+                <button type="button" data-difficulty="easy">Easy</button>
+                <button type="button" data-difficulty="club">Club</button>
+                <button type="button" data-difficulty="hard">Hard</button>
+              </div>
+            </div>
+          </div>
+
+          <div class="seat-pickers">
+            <label class="seat-picker-card">
+              <span class="seat-picker-role">North • Your Partner</span>
+              <select id="select-partner" aria-label="Choose Partner (North)"></select>
+              <span class="seat-picker-meta" id="meta-partner"></span>
+            </label>
+            <label class="seat-picker-card">
+              <span class="seat-picker-role">West • Opponent</span>
+              <select id="select-west" aria-label="Choose West Opponent"></select>
+              <span class="seat-picker-meta" id="meta-west"></span>
+            </label>
+            <label class="seat-picker-card">
+              <span class="seat-picker-role">East • Opponent</span>
+              <select id="select-east" aria-label="Choose East Opponent"></select>
+              <span class="seat-picker-meta" id="meta-east"></span>
+            </label>
+          </div>
+        </section>
+      </div>
+    </main>
+
+    <!-- IN-HAND GAME HUD (3-zone non-overlapping vertical layout over 3D table) -->
+    <div id="table-hud" class="table-hud" hidden>
+      <!-- ZONE 1: Compact top bar + North seat + Dummy -->
+      <div class="top-flow">
+        <header class="hud-top">
+          <div class="hud-bar-main">
+            <button type="button" id="btn-hud-menu" class="btn btn-hud btn-hud-icon" aria-label="Main Menu">☰</button>
+            <div class="hud-chips">
+              <span class="hud-chip" id="hud-match-info">Chicago 1/4</span>
+              <span class="hud-chip hud-vul" id="hud-vul">Vul: None</span>
+              <span class="hud-chip hud-contract" id="hud-contract" hidden>—</span>
+              <span class="hud-chip hud-score" id="hud-score">NS 0 • EW 0</span>
+            </div>
+            <div class="hud-util-icons">
+              <button type="button" id="btn-mute" class="btn btn-hud btn-hud-icon" aria-label="Toggle sound">🔊</button>
+              <button type="button" id="btn-hud-settings" class="btn btn-hud btn-hud-icon" aria-label="Settings">⚙</button>
+            </div>
+          </div>
+
+          <div class="hud-actions">
+            <button type="button" id="btn-last-trick" class="btn btn-hud btn-hud-action" hidden>Last Trick</button>
+            <button type="button" id="btn-hint" class="btn btn-hud btn-hud-action">Hint</button>
+            <button type="button" id="btn-undo" class="btn btn-hud btn-hud-action" disabled>Undo</button>
+            <button type="button" id="btn-claim" class="btn btn-hud btn-hud-action" hidden>Claim</button>
+            <button type="button" id="btn-fast-forward" class="btn btn-hud btn-hud-action" hidden>Fast ×2</button>
+          </div>
+        </header>
+
+        <!-- Live toast / hint strip -->
+        <div class="banner-stack" aria-live="polite">
+          <div id="hint-banner" class="info-banner hint-banner" hidden></div>
+          <div id="toast-banner" class="info-banner toast-banner" hidden></div>
+        </div>
+
+        <!-- North seat badge -->
+        <div class="seat-badge seat-north" id="badge-N"></div>
+
+        <!-- Dummy hand display (top of felt during play once opening lead is down) -->
+        <section id="dummy-dock" class="dummy-dock" hidden aria-label="Dummy Hand">
+          <div class="dummy-label" id="dummy-label">Dummy</div>
+          <div class="dummy-cards" id="dummy-cards"></div>
+        </section>
+      </div>
+
+      <!-- ZONE 2: Open center arena (West/East badges & Auction live strictly between Top and South!) -->
+      <div class="middle-arena">
+        <div class="seat-badge seat-west" id="badge-W"></div>
+        <div class="seat-badge seat-east" id="badge-E"></div>
+
+        <!-- Auction panel (compact two-row bidding box + collapsible bid history) -->
+        <section id="auction-panel" class="auction-panel" hidden aria-label="Bidding Auction">
+          <div class="auction-head">
+            <span class="auction-title" id="auction-title">What is your bid?</span>
+            <span class="auction-hcp"><span id="auction-system-label">Acol</span> • <span id="auction-hcp">0 HCP</span></span>
+          </div>
+
+          <div class="bidding-box" id="bidding-box" hidden>
+            <div class="bidding-level-row" id="bid-level-row" role="group" aria-label="Bid Level (1 to 7)"></div>
+            <div class="bidding-strain-row" id="bid-strain-row" role="group" aria-label="Bid Suit or No Trump"></div>
+            <div class="bidding-specials">
+              <button type="button" id="btn-bid-pass" class="bid-btn bid-pass">Pass</button>
+              <button type="button" id="btn-bid-double" class="bid-btn bid-double">Double</button>
+              <button type="button" id="btn-bid-redouble" class="bid-btn bid-redouble">Redouble</button>
+            </div>
+          </div>
+
+          <div class="bid-tooltip-bar" id="bid-tooltip-bar">
+            Pick a number (1–7), then a suit — or tap Pass.
+          </div>
+
+          <div class="auction-history-wrap">
+            <button type="button" id="btn-toggle-history" class="history-toggle-btn" aria-expanded="true">
+              Hide Bid History
+            </button>
+            <div id="auction-history-body" class="auction-history-body">
+              <div class="auction-grid-header">
+                <span>S</span><span>W</span><span>N</span><span>E</span>
+              </div>
+              <div class="auction-grid" id="auction-grid"></div>
+            </div>
+          </div>
+        </section>
+      </div>
+
+      <!-- Last trick peek strip -->
+      <aside id="last-trick-panel" class="last-trick-panel" hidden aria-label="Last Trick">
+        <div class="last-trick-head">
+          <span id="last-trick-title">Last Trick</span>
+          <button type="button" id="btn-close-last-trick" class="btn btn-ghost btn-xs" aria-label="Close last trick">✕</button>
+        </div>
+        <div id="last-trick-cards" class="last-trick-cards"></div>
+      </aside>
+
+      <!-- ZONE 3: Mum's hand dock at the bottom -->
+      <section class="south-dock" aria-label="Your Hand">
+        <div class="south-meta">
+          <span class="south-status" id="south-status">Your turn</span>
+          <span class="south-hcp-pill" id="south-hcp-pill">0 HCP</span>
+        </div>
+        <div class="hand-fan" id="south-hand"></div>
+      </section>
+    </div>
+
+    <!-- BETWEEN-HANDS SUMMARY & PASSED-OUT OVERLAY (shown over 3D orbiting table) -->
+    <section id="summary-screen" class="screen-overlay summary-screen" hidden aria-label="Hand Result">
+      <div class="summary-card">
+        <div class="summary-kicker" id="summary-kicker">Hand Complete</div>
+        <h1 class="summary-title" id="summary-title">Made 4♥!</h1>
+        <p class="summary-sub" id="summary-sub"></p>
+
+        <div class="summary-stats-grid" id="summary-stats-grid"></div>
+        <p class="summary-banter" id="summary-banter" hidden></p>
+
+        <div class="summary-actions">
+          <button type="button" id="btn-next-hand" class="btn btn-primary btn-lg">Next Hand</button>
+          <button type="button" id="btn-replay-deal" class="btn btn-soft">Replay Deal</button>
+          <button type="button" id="btn-summary-stats" class="btn btn-soft">Stats</button>
+          <button type="button" id="btn-summary-menu" class="btn btn-ghost">Main Menu</button>
+        </div>
+      </div>
+    </section>
+
+    <!-- SETTINGS MODAL DIALOG -->
+    <dialog id="settings-dialog" class="modal-dialog" closedby="any" aria-labelledby="settings-title">
+      <div class="dialog-header">
+        <h1 id="settings-title">Settings &amp; Coaching</h1>
+        <form method="dialog">
+          <button type="submit" class="btn btn-ghost btn-sm" aria-label="Close settings">Done</button>
+        </form>
+      </div>
+      <div class="dialog-body settings-list">
+        <div class="setting-row">
+          <div class="setting-copy">
+            <strong>Bidding System</strong>
+            <p>Choose Acol (UK/Commonwealth, 4-card majors, 12–14 NT) or Standard American (5-card majors, 15–17 NT).</p>
+          </div>
+          <select id="set-bidding-system" aria-label="Bidding System">
+            <option value="acol">Acol (UK / AU / NZ)</option>
+            <option value="sayc">Standard American (SAYC)</option>
+          </select>
+        </div>
+
+        <label class="setting-toggle">
+          <span class="setting-copy">
+            <strong>Always Declare for Your Team</strong>
+            <p>When your bot partner wins the bid, you play both hands instead of sitting out as Dummy.</p>
+          </span>
+          <input type="checkbox" id="set-human-declares" />
+        </label>
+
+        <label class="setting-toggle">
+          <span class="setting-copy">
+            <strong>Plain-English Bid Tooltips</strong>
+            <p>Show friendly explanations when tapping or hovering bids in the auction.</p>
+          </span>
+          <input type="checkbox" id="set-bid-tooltips" />
+        </label>
+
+        <label class="setting-toggle">
+          <span class="setting-copy">
+            <strong>Hint Button</strong>
+            <p>Allow requesting a suggested bid or card with a short explanation.</p>
+          </span>
+          <input type="checkbox" id="set-hints" />
+        </label>
+
+        <label class="setting-toggle">
+          <span class="setting-copy">
+            <strong>Allow Undo</strong>
+            <p>Take back your last bid or card play if you misclick or want to try another line.</p>
+          </span>
+          <input type="checkbox" id="set-undo" />
+        </label>
+
+        <label class="setting-toggle">
+          <span class="setting-copy">
+            <strong>Auto-Play Forced Singletons</strong>
+            <p>Automatically play when you only have one legal card in the led suit.</p>
+          </span>
+          <input type="checkbox" id="set-auto-singleton" />
+        </label>
+
+        <label class="setting-toggle">
+          <span class="setting-copy">
+            <strong>Two-Tap Card Play on Touchscreens</strong>
+            <p>Tap once to raise a card and tap again to play it — prevents misclicks on phones.</p>
+          </span>
+          <input type="checkbox" id="set-two-tap" />
+        </label>
+
+        <label class="setting-toggle">
+          <span class="setting-copy">
+            <strong>4-Color Suits</strong>
+            <p>Black Spades, Red Hearts, Blue Diamonds, Green Clubs for effortless scanning.</p>
+          </span>
+          <input type="checkbox" id="set-four-color" />
+        </label>
+
+        <label class="setting-toggle">
+          <span class="setting-copy">
+            <strong>Jumbo High-Contrast Cards</strong>
+            <p>Larger cards and bold indices for extra comfort on phones and tablets.</p>
+          </span>
+          <input type="checkbox" id="set-jumbo" />
+        </label>
+
+        <label class="setting-toggle">
+          <span class="setting-copy">
+            <strong>Favourable Hands (Practice)</strong>
+            <p>Gently tilt the deal toward playable hands for South so you bid and declare more often.</p>
+          </span>
+          <input type="checkbox" id="set-favourable" />
+        </label>
+
+        <label class="setting-toggle">
+          <span class="setting-copy">
+            <strong>Quiet Table (Hide Bot Banter)</strong>
+            <p>Turn off bot speech bubbles during the game.</p>
+          </span>
+          <input type="checkbox" id="set-quiet-banter" />
+        </label>
+
+        <label class="setting-toggle">
+          <span class="setting-copy">
+            <strong>Mute Sound Effects</strong>
+            <p>Silence card snaps, shuffles, and chimes.</p>
+          </span>
+          <input type="checkbox" id="set-muted" />
+        </label>
+      </div>
+    </dialog>
+
+    <!-- STATS & RECORDS MODAL DIALOG -->
+    <dialog id="stats-dialog" class="modal-dialog modal-wide" closedby="any" aria-labelledby="stats-title">
+      <div class="dialog-header">
+        <h1 id="stats-title">Bridge Gym Stats &amp; Records</h1>
+        <form method="dialog">
+          <button type="submit" class="btn btn-ghost btn-sm" aria-label="Close stats">Done</button>
+        </form>
+      </div>
+      <div class="dialog-body stats-body" id="stats-body"></div>
+      <div class="dialog-footer">
+        <span id="reset-confirm-msg" class="reset-msg" aria-live="polite"></span>
+        <button type="button" id="btn-reset-stats" class="btn btn-danger-ghost btn-sm">
+          Reset Stats
+        </button>
+      </div>
+    </dialog>
+
+    <script type="module" src="./src/main.ts"></script>
+  </body>
+</html>

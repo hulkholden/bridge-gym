@@ -1,0 +1,120 @@
+# Bridge Gym — Cozy Club Card Table Vignette (meters, Z-up)
+# Table top sits at z = 0.76 m; green baize felt spans -0.44..+0.44 in X and Y
+
+# 1. Warm woven parlor rug
+rug_outer = cyl(1.68, 0.012, segs=48, z0=0.0)
+  | mat("rug_burgundy", color=(0.44, 0.14, 0.16), roughness=0.92)
+rug_trim = pipe(1.56, 1.46, 0.014, segs=48, z0=0.0)
+  | mat("rug_cream", color=(0.86, 0.80, 0.68), roughness=0.90)
+
+# 2. Classic wooden bridge table (1.06m x 1.06m, top at z=0.76)
+_outer_top = box(1.06, 1.06, 0.055, z0=0.705) | bevel(vertical, 0.035, segs=3)
+_felt_recess = box(0.88, 0.88, 0.025, z0=0.742)
+table_frame = _outer_top | cut(_felt_recess)
+  | mat("walnut_wood", color=(0.30, 0.17, 0.09), roughness=0.45)
+
+# Apron beneath tabletop
+table_apron = box(0.92, 0.92, 0.068, z0=0.642)
+  | cut(box(0.84, 0.84, 0.12, z0=0.62))
+  | mat("walnut_wood", color=(0.30, 0.17, 0.09), roughness=0.45)
+
+# Recessed emerald green baize playing surface (top precisely at z = 0.758)
+table_felt = box(0.884, 0.884, 0.018, z0=0.740)
+  | mat("baize_felt", color=(0.07, 0.34, 0.21), roughness=0.94)
+
+# Brass inlay trim frame around the felt
+table_inlay = box(0.908, 0.908, 0.004, z0=0.757)
+  | cut(box(0.886, 0.886, 0.02, z0=0.750))
+  | mat("aged_brass", color=(0.76, 0.60, 0.26), metallic=0.82, roughness=0.34)
+
+# Four tapered wooden legs with brass foot ferrules
+_leg_pos = [(-0.43, -0.43, 0), (0.43, -0.43, 0), (0.43, 0.43, 0), (-0.43, 0.43, 0)]
+table_legs = [
+  cone(0.020, 0.032, 0.65, segs=16, z0=0.06) | move(x, y, 0)
+  for (x, y, z) in _leg_pos
+] | mat("walnut_wood", color=(0.30, 0.17, 0.09), roughness=0.45)
+
+table_ferrules = [
+  cone(0.018, 0.021, 0.065, segs=16, z0=0.0) | move(x, y, 0)
+  for (x, y, z) in _leg_pos
+] | mat("aged_brass", color=(0.76, 0.60, 0.26), metallic=0.82, roughness=0.34)
+
+# 3. Four cozy club chairs around the table (N, S, E, W)
+_chair_frame = union([
+  cyl(0.016, 0.44, segs=12, at=(-0.18, -0.17, 0.22)),
+  cyl(0.016, 0.44, segs=12, at=(0.18, -0.17, 0.22)),
+  cyl(0.016, 0.86, segs=12, at=(-0.18, 0.17, 0.43)),
+  cyl(0.016, 0.86, segs=12, at=(0.18, 0.17, 0.43)),
+  box(0.40, 0.38, 0.045, at=(0, 0, 0.43)) | bevel(vertical, 0.02, segs=2),
+  box(0.40, 0.036, 0.075, at=(0, 0.17, 0.83)) | bevel(vertical, 0.012, segs=2),
+  box(0.36, 0.024, 0.045, at=(0, 0.17, 0.64)),
+  box(0.045, 0.022, 0.28, at=(0, 0.17, 0.68)),
+  box(0.035, 0.022, 0.28, at=(-0.10, 0.17, 0.68)),
+  box(0.035, 0.022, 0.28, at=(0.10, 0.17, 0.68))
+])
+
+_chair_cushion = box(0.38, 0.36, 0.055, z0=0.450)
+  | bevel(vertical, 0.025, segs=2)
+  | bevel(top_rim, 0.012, segs=2)
+
+chairs_wood = union([
+  _chair_frame | move(0, 0.74, 0),
+  _chair_frame | rot(0, 0, 180) | move(0, -0.74, 0),
+  _chair_frame | rot(0, 0, -90) | move(0.74, 0, 0),
+  _chair_frame | rot(0, 0, 90) | move(-0.74, 0, 0)
+]) | mat("chair_oak", color=(0.38, 0.22, 0.12), roughness=0.48)
+
+chairs_cushion = union([
+  _chair_cushion | move(0, 0.74, 0),
+  _chair_cushion | rot(0, 0, 180) | move(0, -0.74, 0),
+  _chair_cushion | rot(0, 0, -90) | move(0.74, 0, 0),
+  _chair_cushion | rot(0, 0, 90) | move(-0.74, 0, 0)
+]) | mat("cushion_cream", color=(0.84, 0.77, 0.65), roughness=0.85)
+
+# 4. Cozy tabletop props on the wooden rim (leaving center 0.86m felt completely clear!)
+_coaster = cyl(0.048, 0.005, segs=24, z0=0.760)
+_mug_body = cyl(0.034, 0.082, segs=24, z0=0.764) | shell(0.005, open_top=true)
+_mug_handle = arc_tube(center=(0.032, 0, 0.805), rx=0.020, rz=0.022, start=-82, end=82, r=0.0055)
+_mug = _mug_body | add(_mug_handle)
+_tea = cyl(0.0285, 0.004, segs=20, z0=0.826)
+
+coasters = union([
+  _coaster | move(0.47, -0.45, 0),
+  _coaster | move(-0.47, 0.45, 0),
+  _coaster | move(0.45, 0.47, 0),
+  _coaster | move(-0.45, -0.47, 0)
+]) | mat("cork", color=(0.68, 0.50, 0.30), roughness=0.88)
+
+mug_south = _mug | rot(0, 0, -35) | move(0.47, -0.45, 0)
+  | mat("mug_cream", color=(0.92, 0.88, 0.80), roughness=0.25)
+mug_north = _mug | rot(0, 0, 145) | move(-0.47, 0.45, 0)
+  | mat("mug_sage", color=(0.45, 0.62, 0.52), roughness=0.25)
+mug_east = _mug | rot(0, 0, 55) | move(0.45, 0.47, 0)
+  | mat("mug_terracotta", color=(0.76, 0.38, 0.25), roughness=0.28)
+mug_west = _mug | rot(0, 0, -125) | move(-0.45, -0.47, 0)
+  | mat("mug_navy", color=(0.20, 0.30, 0.48), roughness=0.25)
+
+mug_drinks = union([
+  _tea | move(0.47, -0.45, 0),
+  _tea | move(-0.47, 0.45, 0),
+  _tea | move(0.45, 0.47, 0),
+  _tea | move(-0.45, -0.47, 0)
+]) | mat("tea_amber", color=(0.36, 0.16, 0.06), roughness=0.18)
+
+# Compact Bridge bidding boxes on each player's left rim
+_bidbox_case = box(0.11, 0.062, 0.036, z0=0.760) | bevel(vertical, 0.006, segs=2)
+_bidbox_cards = box(0.095, 0.048, 0.012, z0=0.793)
+
+bidding_boxes = union([
+  _bidbox_case | move(-0.33, -0.485, 0),
+  _bidbox_case | move(0.33, 0.485, 0),
+  _bidbox_case | rot(0, 0, 90) | move(0.485, -0.33, 0),
+  _bidbox_case | rot(0, 0, 90) | move(-0.485, 0.33, 0)
+]) | mat("bidbox_hunter", color=(0.12, 0.24, 0.19), roughness=0.42)
+
+bidding_tabs = union([
+  _bidbox_cards | move(-0.33, -0.485, 0),
+  _bidbox_cards | move(0.33, 0.485, 0),
+  _bidbox_cards | rot(0, 0, 90) | move(0.485, -0.33, 0),
+  _bidbox_cards | rot(0, 0, 90) | move(-0.485, 0.33, 0)
+]) | mat("bid_cards", color=(0.95, 0.93, 0.87), roughness=0.55)

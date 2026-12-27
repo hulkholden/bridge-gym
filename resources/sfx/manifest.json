@@ -1,0 +1,123 @@
+{
+  "flowId": "eLVbqFXBWmHorBbh2zrp",
+  "modelId": "eleven_text_to_sound_v3",
+  "assets": {
+    "card-play": {
+      "file": "card-play.mp3",
+      "generationId": "X6qFdqoewONGz0cGkIpR",
+      "durationSecs": 0.48,
+      "prompt": "Soft crisp playing card placed gently onto a green wool felt bridge table, light papery tap, cozy quiet room, subtle, dry, single sound",
+      "bytes": 8776,
+      "variants": [
+        {
+          "file": "card-play.mp3",
+          "generationId": "X6qFdqoewONGz0cGkIpR",
+          "durationSecs": 0.48,
+          "bytes": 8776
+        },
+        {
+          "file": "card-play-2.mp3",
+          "generationId": "DzXIgpmTz6Fv5b2BMVZm",
+          "durationSecs": 0.48,
+          "bytes": 8776
+        }
+      ]
+    },
+    "card-deal": {
+      "file": "card-deal.mp3",
+      "generationId": "wiGcHXA4hP5LqGw39lcV",
+      "durationSecs": 0.48,
+      "prompt": "Quick gentle flick of a single playing card sliding softly across green felt baize, quiet whisper of cardstock, subtle, dry",
+      "bytes": 8776,
+      "variants": [
+        {
+          "file": "card-deal.mp3",
+          "generationId": "wiGcHXA4hP5LqGw39lcV",
+          "durationSecs": 0.48,
+          "bytes": 8776
+        },
+        {
+          "file": "card-deal-2.mp3",
+          "generationId": "DAZt53yvZrMpw2wAhuUv",
+          "durationSecs": 0.48,
+          "bytes": 8776
+        }
+      ]
+    },
+    "card-shuffle": {
+      "file": "card-shuffle.mp3",
+      "generationId": "jirUKhHazu4FBSjhvVPs",
+      "durationSecs": 1.2,
+      "prompt": "Gentle tidy riffle shuffle of a deck of playing cards on a cozy parlor card table, soft muted warm acoustics, subtle, dry",
+      "bytes": 20061,
+      "variants": [
+        {
+          "file": "card-shuffle.mp3",
+          "generationId": "jirUKhHazu4FBSjhvVPs",
+          "durationSecs": 1.2,
+          "bytes": 20061
+        }
+      ]
+    },
+    "trick-collect": {
+      "file": "trick-collect.mp3",
+      "generationId": "1cNhxLJGmfs5vRSXvipR",
+      "durationSecs": 0.6,
+      "prompt": "Soft brief sweep of four playing cards gathered cleanly together on wool felt, quiet gentle cardstock rustle, subtle, dry",
+      "bytes": 10448,
+      "variants": [
+        {
+          "file": "trick-collect.mp3",
+          "generationId": "1cNhxLJGmfs5vRSXvipR",
+          "durationSecs": 0.6,
+          "bytes": 10448
+        }
+      ]
+    },
+    "bid-click": {
+      "file": "bid-click.mp3",
+      "generationId": "yBcaYxtd42u6Tc1FNFk1",
+      "durationSecs": 0.48,
+      "prompt": "Subtle soft tap of placing a small cardboard bridge bidding card onto a wooden table edge, polite quiet understated click, dry",
+      "bytes": 8776,
+      "variants": [
+        {
+          "file": "bid-click.mp3",
+          "generationId": "yBcaYxtd42u6Tc1FNFk1",
+          "durationSecs": 0.48,
+          "bytes": 8776
+        }
+      ]
+    },
+    "hand-win": {
+      "file": "hand-win.mp3",
+      "generationId": "3HTiePjraJyJLA7dsdjZ",
+      "durationSecs": 1.2,
+      "prompt": "Very gentle warm acoustic two-note harp and soft marimba chime, cozy understated parlor victory cadence, quiet, clean",
+      "bytes": 20061,
+      "variants": [
+        {
+          "file": "hand-win.mp3",
+          "generationId": "3HTiePjraJyJLA7dsdjZ",
+          "durationSecs": 1.2,
+          "bytes": 20061
+        }
+      ]
+    },
+    "hand-loss": {
+      "file": "hand-loss.mp3",
+      "generationId": "WELfaPaayqpw6KaukRYv",
+      "durationSecs": 0.8,
+      "prompt": "Very gentle soft muted warm wooden marimba single low note, understated polite parlor cadence, quiet, clean",
+      "bytes": 13791,
+      "variants": [
+        {
+          "file": "hand-loss.mp3",
+          "generationId": "WELfaPaayqpw6KaukRYv",
+          "durationSecs": 0.8,
+          "bytes": 13791
+        }
+      ]
+    }
+  }
+}
