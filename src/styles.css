@@ -794,15 +794,15 @@ select {
 }
 
 .dummy-cards-vertical .card-body {
-  inset: 30% 10% 8% 10%;
+  inset: 28% 8% 7% 8%;
 }
 
 .dummy-cards-vertical .card-pip {
-  font-size: 21cqi;
+  font-size: 26cqi;
 }
 
 .dummy-cards-vertical .card-pip-field.is-dense-pips .card-pip {
-  font-size: 17cqi;
+  font-size: 21cqi;
 }
 
 .dummy-label {
@@ -1208,9 +1208,13 @@ select {
   letter-spacing: -0.06em;
 }
 
+.card-corner span:last-child {
+  font-size: 1.08em;
+}
+
 .card-body {
   position: absolute;
-  inset: 10% 7% 10% 36%;
+  inset: 8% 5% 8% 34%;
   display: flex;
   align-items: center;
   justify-content: center;
@@ -1226,13 +1230,13 @@ select {
 .card-pip {
   position: absolute;
   transform: translate(-50%, -50%);
-  font-size: 25cqi;
+  font-size: 31cqi;
   line-height: 1;
   font-weight: 700;
 }
 
 .card-pip-field.is-dense-pips .card-pip {
-  font-size: 21cqi;
+  font-size: 25cqi;
 }
 
 .card-pip.is-flip {
@@ -1250,7 +1254,7 @@ select {
   align-items: center;
   justify-content: center;
   line-height: 1;
-  gap: 6cqi;
+  gap: 5cqi;
 }
 
 .card-court-rank {
@@ -1259,11 +1263,11 @@ select {
 }
 
 .card-court-suit {
-  font-size: 24cqi;
+  font-size: 30cqi;
 }
 
 .card-center-suit {
-  font-size: 48cqi;
+  font-size: 54cqi;
   line-height: 1;
 }
 

@@ -115,20 +115,20 @@ function createCardTexture(card: Card, fourColor: boolean): THREE.CanvasTexture 
   const rank = rankLabel(card.rank);
   const sym = strainSymbol(card.suit);
 
-  // Top-left jumbo corner index — exact same 31cqi proportions as the hand cards!
+  // Top-left jumbo corner index — exact same proportions as the hand cards!
   ctx.fillStyle = color;
   ctx.textAlign = 'center';
   ctx.textBaseline = 'top';
   ctx.font = rank === '10' ? `800 132px ${CARD_UI_FONT}` : `800 156px ${CARD_UI_FONT}`;
-  ctx.fillText(rank, 96, 26);
-  ctx.font = `800 144px ${CARD_UI_FONT}`;
-  ctx.fillText(sym, 96, 174);
+  ctx.fillText(rank, 94, 24);
+  ctx.font = `800 158px ${CARD_UI_FONT}`;
+  ctx.fillText(sym, 94, 174);
 
-  // Inner artwork box matching .card-body (inset: 10% 7% 10% 36%) 1-to-1!
-  const innerX = w * 0.36;
-  const innerY = h * 0.1;
-  const innerW = w * (1 - 0.36 - 0.07);
-  const innerH = h * (1 - 0.1 - 0.1);
+  // Inner artwork box matching .card-body (inset: 8% 5% 8% 34%) 1-to-1!
+  const innerX = w * 0.34;
+  const innerY = h * 0.08;
+  const innerW = w * (1 - 0.34 - 0.05);
+  const innerH = h * (1 - 0.08 - 0.08);
   const innerCx = innerX + innerW / 2;
   const innerCy = innerY + innerH / 2;
 
@@ -136,8 +136,8 @@ function createCardTexture(card: Card, fourColor: boolean): THREE.CanvasTexture 
   ctx.fillStyle = color;
 
   if (pips) {
-    // 25cqi for 2..7, 21cqi for 8..10 — identical to hand cards
-    const pipSize = card.rank >= 8 ? 108 : 128;
+    // 31cqi for 2..7, 25cqi for 8..10 — identical to hand cards
+    const pipSize = card.rank >= 8 ? 128 : 158;
     ctx.font = `700 ${pipSize}px ${CARD_UI_FONT}`;
     ctx.textAlign = 'center';
     ctx.textBaseline = 'middle';
@@ -168,14 +168,14 @@ function createCardTexture(card: Card, fourColor: boolean): THREE.CanvasTexture 
     ctx.textAlign = 'center';
     ctx.textBaseline = 'middle';
     ctx.font = `800 174px ${CARD_UI_FONT}`;
-    ctx.fillText(rank, innerCx, innerCy - 56);
-    ctx.font = `700 124px ${CARD_UI_FONT}`;
-    ctx.fillText(sym, innerCx, innerCy + 104);
+    ctx.fillText(rank, innerCx, innerCy - 60);
+    ctx.font = `700 152px ${CARD_UI_FONT}`;
+    ctx.fillText(sym, innerCx, innerCy + 106);
   } else {
-    // Ace centerpiece matching .card-center-suit (48cqi)
+    // Ace centerpiece matching .card-center-suit (54cqi)
     ctx.textAlign = 'center';
     ctx.textBaseline = 'middle';
-    ctx.font = `700 246px ${CARD_UI_FONT}`;
+    ctx.font = `700 276px ${CARD_UI_FONT}`;
     ctx.fillText(sym, innerCx, innerCy + 8);
   }
 
