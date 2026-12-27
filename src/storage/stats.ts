@@ -9,6 +9,8 @@ const SETTINGS_KEY = 'bridge-gym:settings:v1';
 const STATS_KEY = 'bridge-gym:stats:v1';
 const MAX_RECENT_HANDS = 20;
 
+export type GameSpeed = 'relaxed' | 'normal' | 'brisk';
+
 export interface GameSettings {
   partnerId: string;
   westId: string;
@@ -16,6 +18,7 @@ export interface GameSettings {
   matchFormat: MatchFormat;
   difficulty: Difficulty;
   biddingSystem: BiddingSystem;
+  gameSpeed: GameSpeed;
   humanAlwaysDeclares: boolean;
   showBidTooltips: boolean;
   showHints: boolean;
@@ -36,6 +39,7 @@ export const DEFAULT_SETTINGS: GameSettings = {
   matchFormat: 'chicago',
   difficulty: 'club',
   biddingSystem: 'acol',
+  gameSpeed: 'relaxed',
   humanAlwaysDeclares: true,
   showBidTooltips: true,
   showHints: true,

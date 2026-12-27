@@ -118,51 +118,64 @@
         <!-- North seat badge -->
         <div class="seat-badge seat-north" id="badge-N"></div>
 
-        <!-- Dummy hand display (top of felt during play once opening lead is down) -->
-        <section id="dummy-dock" class="dummy-dock" hidden aria-label="Dummy Hand">
-          <div class="dummy-label" id="dummy-label">Dummy</div>
-          <div class="dummy-cards" id="dummy-cards"></div>
+        <!-- North Dummy hand display (shown only when North is Dummy) -->
+        <section id="dummy-dock-N" class="dummy-dock dummy-dock-north" hidden aria-label="North Dummy Hand">
+          <div class="dummy-label" id="dummy-label-N">Dummy</div>
+          <div class="dummy-cards" id="dummy-cards-N"></div>
         </section>
       </div>
 
-      <!-- ZONE 2: Open center arena (West/East badges & Auction live strictly between Top and South!) -->
+      <!-- ZONE 2: Open center arena (West/East columns + Center Felt Window strictly between Top and South!) -->
       <div class="middle-arena">
-        <div class="seat-badge seat-west" id="badge-W"></div>
-        <div class="seat-badge seat-east" id="badge-E"></div>
+        <div class="side-seat-col side-west" id="side-col-W">
+          <div class="seat-badge seat-west" id="badge-W"></div>
+          <section id="dummy-dock-W" class="dummy-dock dummy-dock-side" hidden aria-label="West Dummy Hand">
+            <div class="dummy-cards-vertical" id="dummy-cards-W"></div>
+          </section>
+        </div>
 
-        <!-- Auction panel (compact two-row bidding box + collapsible bid history) -->
-        <section id="auction-panel" class="auction-panel" hidden aria-label="Bidding Auction">
-          <div class="auction-head">
-            <span class="auction-title" id="auction-title">What is your bid?</span>
-            <span class="auction-hcp"><span id="auction-system-label">Acol</span> • <span id="auction-hcp">0 HCP</span></span>
-          </div>
-
-          <div class="bidding-box" id="bidding-box" hidden>
-            <div class="bidding-level-row" id="bid-level-row" role="group" aria-label="Bid Level (1 to 7)"></div>
-            <div class="bidding-strain-row" id="bid-strain-row" role="group" aria-label="Bid Suit or No Trump"></div>
-            <div class="bidding-specials">
-              <button type="button" id="btn-bid-pass" class="bid-btn bid-pass">Pass</button>
-              <button type="button" id="btn-bid-double" class="bid-btn bid-double">Double</button>
-              <button type="button" id="btn-bid-redouble" class="bid-btn bid-redouble">Redouble</button>
+        <div class="felt-window" id="felt-window">
+          <!-- Auction panel (compact two-row bidding box + collapsible bid history) -->
+          <section id="auction-panel" class="auction-panel" hidden aria-label="Bidding Auction">
+            <div class="auction-head">
+              <span class="auction-title" id="auction-title">What is your bid?</span>
+              <span class="auction-hcp"><span id="auction-system-label">Acol</span> • <span id="auction-hcp">0 HCP</span></span>
             </div>
-          </div>
 
-          <div class="bid-tooltip-bar" id="bid-tooltip-bar">
-            Pick a number (1–7), then a suit — or tap Pass.
-          </div>
-
-          <div class="auction-history-wrap">
-            <button type="button" id="btn-toggle-history" class="history-toggle-btn" aria-expanded="true">
-              Hide Bid History
-            </button>
-            <div id="auction-history-body" class="auction-history-body">
-              <div class="auction-grid-header">
-                <span>S</span><span>W</span><span>N</span><span>E</span>
+            <div class="bidding-box" id="bidding-box" hidden>
+              <div class="bidding-level-row" id="bid-level-row" role="group" aria-label="Bid Level (1 to 7)"></div>
+              <div class="bidding-strain-row" id="bid-strain-row" role="group" aria-label="Bid Suit or No Trump"></div>
+              <div class="bidding-specials">
+                <button type="button" id="btn-bid-pass" class="bid-btn bid-pass">Pass</button>
+                <button type="button" id="btn-bid-double" class="bid-btn bid-double">Double</button>
+                <button type="button" id="btn-bid-redouble" class="bid-btn bid-redouble">Redouble</button>
               </div>
-              <div class="auction-grid" id="auction-grid"></div>
             </div>
-          </div>
-        </section>
+
+            <div class="bid-tooltip-bar" id="bid-tooltip-bar">
+              Pick a number (1–7), then a suit — or tap Pass.
+            </div>
+
+            <div class="auction-history-wrap">
+              <button type="button" id="btn-toggle-history" class="history-toggle-btn" aria-expanded="true">
+                Hide Bid History
+              </button>
+              <div id="auction-history-body" class="auction-history-body">
+                <div class="auction-grid-header">
+                  <span>S</span><span>W</span><span>N</span><span>E</span>
+                </div>
+                <div class="auction-grid" id="auction-grid"></div>
+              </div>
+            </div>
+          </section>
+        </div>
+
+        <div class="side-seat-col side-east" id="side-col-E">
+          <div class="seat-badge seat-east" id="badge-E"></div>
+          <section id="dummy-dock-E" class="dummy-dock dummy-dock-side" hidden aria-label="East Dummy Hand">
+            <div class="dummy-cards-vertical" id="dummy-cards-E"></div>
+          </section>
+        </div>
       </div>
 
       <!-- Last trick peek strip -->
@@ -220,6 +233,18 @@
           <select id="set-bidding-system" aria-label="Bidding System">
             <option value="acol">Acol (UK / AU / NZ)</option>
             <option value="sayc">Standard American (SAYC)</option>
+          </select>
+        </div>
+
+        <div class="setting-row">
+          <div class="setting-copy">
+            <strong>Game Speed</strong>
+            <p>Controls how quickly bots bid, play cards, and sweep tricks away.</p>
+          </div>
+          <select id="set-game-speed" aria-label="Game Speed">
+            <option value="relaxed">Relaxed (Easy to follow)</option>
+            <option value="normal">Normal</option>
+            <option value="brisk">Brisk</option>
           </select>
         </div>
 

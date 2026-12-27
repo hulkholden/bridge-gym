@@ -1,7 +1,16 @@
 import * as THREE from 'three';
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
 import { getNumberCardPips, isCourtRank } from '../bridge/cardPips';
-import { rankLabel, strainSymbol, type Card, type Seat, type Suit } from '../bridge/types';
+import {
+  formatContract,
+  rankLabel,
+  strainSymbol,
+  type Card,
+  type Contract,
+  type Seat,
+  type Suit,
+} from '../bridge/types';
+import type { GameSpeed } from '../storage/stats';
 
 export type CameraMode = 'orbit' | 'topdown';
 
@@ -176,15 +185,93 @@ function createCardTexture(card: Card, fourColor: boolean): THREE.CanvasTexture 
   return tex;
 }
 
+const SEAT_FULL_NAME: Record<Seat, string> = {
+  N: 'North',
+  E: 'East',
+  S: 'South',
+  W: 'West',
+};
+
+function createContractWatermarkTexture(
+  contract: Contract,
+  fourColor: boolean,
+): THREE.CanvasTexture {
+  const size = 512;
+  const canvas = document.createElement('canvas');
+  canvas.width = size;
+  canvas.height = size;
+  const ctx = canvas.getContext('2d')!;
+  ctx.clearRect(0, 0, size, size);
+
+  const cx = size / 2;
+  const cy = size / 2;
+
+  // Delicate woven brass club-table ring on the emerald felt
+  ctx.beginPath();
+  ctx.arc(cx, cy, 224, 0, Math.PI * 2);
+  ctx.strokeStyle = 'rgba(223, 188, 114, 0.24)';
+  ctx.lineWidth = 6;
+  ctx.stroke();
+
+  ctx.beginPath();
+  ctx.arc(cx, cy, 208, 0, Math.PI * 2);
+  ctx.strokeStyle = 'rgba(223, 188, 114, 0.14)';
+  ctx.lineWidth = 2;
+  ctx.stroke();
+
+  // Soft dark-emerald medallion fill so the watermark reads cleanly
+  ctx.beginPath();
+  ctx.arc(cx, cy, 204, 0, Math.PI * 2);
+  ctx.fillStyle = 'rgba(8, 34, 21, 0.28)';
+  ctx.fill();
+
+  const sym = strainSymbol(contract.strain);
+  let emblemColor = 'rgba(246, 236, 206, 0.36)';
+  if (contract.strain === 'H') {
+    emblemColor = 'rgba(255, 118, 112, 0.42)';
+  } else if (contract.strain === 'D') {
+    emblemColor = fourColor ? 'rgba(116, 182, 255, 0.44)' : 'rgba(255, 118, 112, 0.42)';
+  } else if (contract.strain === 'C') {
+    emblemColor = fourColor ? 'rgba(116, 228, 162, 0.42)' : 'rgba(235, 242, 236, 0.32)';
+  } else if (contract.strain === 'S') {
+    emblemColor = 'rgba(235, 242, 236, 0.34)';
+  }
+
+  // Huge trump suit / NT emblem right in the middle of the felt
+  ctx.textAlign = 'center';
+  ctx.textBaseline = 'middle';
+  ctx.fillStyle = emblemColor;
+  ctx.font = contract.strain === 'NT' ? `800 180px ${CARD_UI_FONT}` : `700 260px ${CARD_UI_FONT}`;
+  ctx.fillText(sym, cx, cy - 26);
+
+  // Clear contract call & declarer banner below the emblem
+  ctx.fillStyle = 'rgba(248, 236, 202, 0.54)';
+  ctx.font = `800 62px ${CARD_UI_FONT}`;
+  ctx.fillText(formatContract(contract), cx, cy + 124);
+
+  ctx.fillStyle = 'rgba(223, 188, 114, 0.48)';
+  ctx.font = `700 32px ${CARD_UI_FONT}`;
+  ctx.fillText(`by ${SEAT_FULL_NAME[contract.declarer]}`, cx, cy + 174);
+
+  const tex = new THREE.CanvasTexture(canvas);
+  tex.colorSpace = THREE.SRGBColorSpace;
+  tex.anisotropy = 4;
+  return tex;
+}
+
 export class TableScene {
   private renderer: THREE.WebGLRenderer;
   private scene: THREE.Scene;
   private camera: THREE.PerspectiveCamera;
   private cardGroup = new THREE.Group();
   private cardGeo: THREE.PlaneGeometry;
+  private watermarkMesh: THREE.Mesh;
+  private watermarkContract: Contract | null = null;
   private textureCache = new Map<string, THREE.CanvasTexture>();
   private activeAnims: ActiveCardAnim[] = [];
   private fourColor = false;
+  private playFlightDuration = 0.48;
+  private sweepDuration = 0.62;
 
   private mode: CameraMode = 'orbit';
   private orbitAngle = 0.55;
@@ -222,6 +309,18 @@ export class TableScene {
     this.camera = new THREE.PerspectiveCamera(42, 1, 0.1, 25);
     this.cardGeo = new THREE.PlaneGeometry(0.18, 0.252);
     this.cardGeo.rotateX(-Math.PI / 2);
+
+    const watermarkGeo = new THREE.PlaneGeometry(0.64, 0.64);
+    watermarkGeo.rotateX(-Math.PI / 2);
+    const watermarkMat = new THREE.MeshBasicMaterial({
+      transparent: true,
+      depthWrite: false,
+      toneMapped: false,
+    });
+    this.watermarkMesh = new THREE.Mesh(watermarkGeo, watermarkMat);
+    this.watermarkMesh.position.set(0, FELT_Y + 0.0005, 0);
+    this.watermarkMesh.visible = false;
+    this.scene.add(this.watermarkMesh);
 
     this.setupLightsAndFloor();
     this.scene.add(this.cardGroup);
@@ -310,6 +409,44 @@ export class TableScene {
       tex.dispose();
     }
     this.textureCache.clear();
+    if (this.watermarkContract) {
+      this.setContractWatermark(this.watermarkContract);
+    }
+  }
+
+  setAnimationSpeed(speed: GameSpeed): void {
+    switch (speed) {
+      case 'brisk':
+        this.playFlightDuration = 0.22;
+        this.sweepDuration = 0.3;
+        break;
+      case 'normal':
+        this.playFlightDuration = 0.34;
+        this.sweepDuration = 0.44;
+        break;
+      case 'relaxed':
+      default:
+        this.playFlightDuration = 0.48;
+        this.sweepDuration = 0.62;
+        break;
+    }
+  }
+
+  setContractWatermark(contract: Contract | null): void {
+    this.watermarkContract = contract;
+    const mat = this.watermarkMesh.material as THREE.MeshBasicMaterial;
+    if (mat.map) {
+      mat.map.dispose();
+      mat.map = null;
+    }
+    if (!contract) {
+      this.watermarkMesh.visible = false;
+      mat.needsUpdate = true;
+      return;
+    }
+    mat.map = createContractWatermarkTexture(contract, this.fourColor);
+    mat.needsUpdate = true;
+    this.watermarkMesh.visible = true;
   }
 
   private getTexture(card: Card): THREE.CanvasTexture {
@@ -375,7 +512,7 @@ export class TableScene {
       startRotZ: endRotY + 0.1,
       endRotZ: endRotY,
       t: 0,
-      duration: 0.24,
+      duration: this.playFlightDuration,
     });
   }
 
@@ -386,7 +523,7 @@ export class TableScene {
       anim.startPos = anim.mesh.position.clone();
       anim.endPos = target.clone();
       anim.t = 0;
-      anim.duration = 0.34;
+      anim.duration = this.sweepDuration;
       anim.sweeping = true;
     }
   }
@@ -415,35 +552,39 @@ export class TableScene {
     const aspect = w / h;
     const tanHalfFov = Math.tan(THREE.MathUtils.degToRad(this.camera.fov / 2));
 
-    // Full tabletop footprint with comfortable breathing margin around the wooden rim
-    const tableSpan = 1.14;
+    // Tighter framing on desktop/laptop so the green baize fills the viewport richly!
+    const isLandscape = aspect >= 1.05;
+    const tableSpan = isLandscape ? 0.96 : 1.06;
 
     if (this.playRect && this.playRect.bottom - this.playRect.top > 80) {
       const arenaH = this.playRect.bottom - this.playRect.top;
-      const arenaW = Math.max(160, this.playRect.right - this.playRect.left);
+      const arenaW = Math.max(140, this.playRect.right - this.playRect.left);
       const arenaFracH = Math.max(0.28, arenaH / h);
-      const arenaFracW = Math.max(0.45, arenaW / w);
+      const arenaFracW = Math.max(0.32, arenaW / w);
 
-      // Required total world height visible in full viewport so tableSpan fits inside arenaH & arenaW
+      // Fit tableSpan cleanly inside BOTH arenaH and arenaW
       const needWorldHFromHeight = tableSpan / arenaFracH;
       const needWorldHFromWidth = tableSpan / (arenaFracW * aspect);
       const visibleWorldH = Math.max(needWorldHFromHeight, needWorldHFromWidth);
+      const visibleWorldW = visibleWorldH * aspect;
 
       const dist = visibleWorldH / (2 * tanHalfFov);
+      const arenaCenterX = (this.playRect.left + this.playRect.right) / 2;
       const arenaCenterY = (this.playRect.top + this.playRect.bottom) / 2;
+      const ndcOffsetX = (arenaCenterX - w / 2) / w;
       const ndcOffsetY = (arenaCenterY - h / 2) / h;
 
-      // Shift camera slightly North (-Z) when the open arena is below screen center
-      // so the 3D table renders dead-center inside the open arena!
+      // Center the 3D playing table in BOTH X and Y inside the open felt window
+      const xCenter = -ndcOffsetX * visibleWorldW;
       const zCenter = -ndcOffsetY * visibleWorldH;
 
-      this.targetTopPos.set(0, FELT_Y + dist, zCenter + 0.03);
-      this.targetTopLook.set(0, FELT_Y, zCenter);
+      this.targetTopPos.set(xCenter, FELT_Y + dist, zCenter + 0.02);
+      this.targetTopLook.set(xCenter, FELT_Y, zCenter);
       return;
     }
 
     // Fallback when menu/summary is active
-    const dist = Math.max(1.2, (tableSpan / Math.min(1, aspect)) / (2 * tanHalfFov));
+    const dist = Math.max(1.15, (tableSpan / Math.min(1, aspect)) / (2 * tanHalfFov));
     this.targetTopPos.set(0, FELT_Y + dist, 0.04);
     this.targetTopLook.set(0, FELT_Y, 0);
   }

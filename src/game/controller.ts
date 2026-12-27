@@ -147,6 +147,50 @@ export class BridgeGameController {
     this.stats = loadStats();
     this.sfx.setMuted(this.settings.muted);
     this.tableScene.setFourColorDeck(this.settings.fourColorDeck);
+    this.tableScene.setAnimationSpeed(this.settings.gameSpeed);
+  }
+
+  private speedTiming() {
+    if (this.fastForward) {
+      return {
+        bidMs: 280,
+        leadStartMs: 260,
+        playMs: 220,
+        trickPauseMs: 360,
+        nextTrickMs: 180,
+        singletonMs: 220,
+      };
+    }
+    switch (this.settings.gameSpeed) {
+      case 'brisk':
+        return {
+          bidMs: 520,
+          leadStartMs: 480,
+          playMs: 460,
+          trickPauseMs: 780,
+          nextTrickMs: 300,
+          singletonMs: 300,
+        };
+      case 'normal':
+        return {
+          bidMs: 850,
+          leadStartMs: 780,
+          playMs: 740,
+          trickPauseMs: 1250,
+          nextTrickMs: 450,
+          singletonMs: 460,
+        };
+      case 'relaxed':
+      default:
+        return {
+          bidMs: 1250,
+          leadStartMs: 1150,
+          playMs: 1080,
+          trickPauseMs: 1900,
+          nextTrickMs: 680,
+          singletonMs: 680,
+        };
+    }
   }
 
   subscribe(fn: (state: GameStateSnapshot) => void): () => void {
@@ -274,6 +318,7 @@ export class BridgeGameController {
     saveSettings(this.settings);
     this.sfx.setMuted(this.settings.muted);
     this.tableScene.setFourColorDeck(this.settings.fourColorDeck);
+    this.tableScene.setAnimationSpeed(this.settings.gameSpeed);
     if (this.settings.quietBanter) {
       this.banter = null;
     }
@@ -288,6 +333,7 @@ export class BridgeGameController {
   returnToMenu(): void {
     this.clearTimers();
     this.tableScene.clearTableCards();
+    this.tableScene.setContractWatermark(null);
     this.tableScene.setCameraMode('orbit');
     this.screen = 'menu';
     this.hint = null;
@@ -336,6 +382,7 @@ export class BridgeGameController {
   private beginHand(reuseDeal: boolean): void {
     this.clearTimers();
     this.tableScene.clearTableCards();
+    this.tableScene.setContractWatermark(null);
     this.tableScene.setCameraMode('topdown');
     this.sfx.play('card-shuffle');
 
@@ -467,9 +514,8 @@ export class BridgeGameController {
       }
 
       const contract = determineContract(this.auction)!;
-      // If Mum Always Declares is enabled and North won the bid, swap declarer/dummy labels visually
-      // while keeping official contract side & opening lead clockwise from actual declarer!
       this.contract = contract;
+      this.tableScene.setContractWatermark(contract);
       this.screen = 'play';
       const openingLeader = nextSeat(contract.declarer);
       this.turnSeat = openingLeader;
@@ -477,7 +523,7 @@ export class BridgeGameController {
       this.undoStack = []; // Fresh undo stack for card play
       this.hint = null;
       this.emit();
-      this.schedule(520, () => this.stepTurnIfBot());
+      this.schedule(this.speedTiming().leadStartMs, () => this.stepTurnIfBot());
       return;
     }
 
@@ -544,8 +590,8 @@ export class BridgeGameController {
 
       this.emit();
 
-      const pauseMs = this.fastForward ? 300 : 880;
-      this.schedule(pauseMs, () => {
+      const timing = this.speedTiming();
+      this.schedule(timing.trickPauseMs, () => {
         this.completedTricks.push({
           leadSeat: this.currentTrick.leadSeat,
           cards: [...this.currentTrick.cards],
@@ -555,14 +601,14 @@ export class BridgeGameController {
         this.sfx.play('trick-collect');
 
         if (this.completedTricks.length === 13) {
-          this.schedule(380, () => this.finishHand());
+          this.schedule(580, () => this.finishHand());
           return;
         }
 
         this.currentTrick = { leadSeat: winner, cards: [] };
         this.turnSeat = winner;
         this.emit();
-        this.schedule(this.fastForward ? 150 : 320, () => this.stepTurnIfBot());
+        this.schedule(timing.nextTrickMs, () => this.stepTurnIfBot());
       });
       return;
     }
@@ -573,12 +619,14 @@ export class BridgeGameController {
   }
 
   private stepTurnIfBot(): void {
+    const timing = this.speedTiming();
+
     if (this.screen === 'auction') {
       if (this.turnSeat === 'S') return;
       const seat = this.turnSeat;
       const bots = this.getBots();
       const bot = bots[seat];
-      this.schedule(620, () => {
+      this.schedule(timing.bidMs, () => {
         if (this.screen !== 'auction' || this.turnSeat !== seat) return;
         const call = chooseBotCall(
           this.hands[seat],
@@ -600,7 +648,7 @@ export class BridgeGameController {
         if (this.settings.autoPlaySingleton && this.currentTrick.cards.length > 0) {
           const legal = getLegalCards(this.hands[seat], this.currentTrick);
           if (legal.length === 1) {
-            this.schedule(320, () => {
+            this.schedule(timing.singletonMs, () => {
               if (this.screen !== 'play' || this.turnSeat !== seat) return;
               const checkLegal = getLegalCards(this.hands[seat], this.currentTrick);
               if (checkLegal.length === 1) {
@@ -616,9 +664,8 @@ export class BridgeGameController {
       const bot = seat === 'S' ? bots.N : bots[seat];
       const dummySeat = this.contract.dummy;
       const dummyHand = this.isDummyVisible() ? this.hands[dummySeat] : null;
-      const delay = this.fastForward ? 180 : 540;
 
-      this.schedule(delay, () => {
+      this.schedule(timing.playMs, () => {
         if (this.screen !== 'play' || this.turnSeat !== seat || !this.contract) return;
         const { card } = choosePlayCard(
           this.hands[seat],

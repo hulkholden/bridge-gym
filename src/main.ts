@@ -16,9 +16,10 @@ import {
   type MatchFormat,
   type Seat,
 } from './bridge/types';
-import { BOT_CATALOG, getBotById, type BotProfile } from './data/bots';
+import { BOT_CATALOG, type BotProfile } from './data/bots';
 import { BridgeGameController, type GameStateSnapshot } from './game/controller';
 import { TableScene } from './scene/tableScene';
+import type { GameSpeed } from './storage/stats';
 
 function byId<T extends HTMLElement>(id: string): T {
   const el = document.getElementById(id);
@@ -54,7 +55,9 @@ const controller = new BridgeGameController(tableScene, sfx);
 // DOM elements
 const menuScreen = byId<HTMLElement>('menu-screen');
 const tableHud = byId<HTMLElement>('table-hud');
-const middleArena = document.querySelector<HTMLElement>('.middle-arena')!;
+const feltWindow = byId<HTMLElement>('felt-window');
+const sideColW = byId<HTMLElement>('side-col-W');
+const sideColE = byId<HTMLElement>('side-col-E');
 const summaryScreen = byId<HTMLElement>('summary-screen');
 
 const selectPartner = byId<HTMLSelectElement>('select-partner');
@@ -87,9 +90,13 @@ const badgeN = byId<HTMLElement>('badge-N');
 const badgeW = byId<HTMLElement>('badge-W');
 const badgeE = byId<HTMLElement>('badge-E');
 
-const dummyDock = byId<HTMLElement>('dummy-dock');
-const dummyLabel = byId<HTMLElement>('dummy-label');
-const dummyCardsEl = byId<HTMLElement>('dummy-cards');
+const dummyDockN = byId<HTMLElement>('dummy-dock-N');
+const dummyLabelN = byId<HTMLElement>('dummy-label-N');
+const dummyCardsN = byId<HTMLElement>('dummy-cards-N');
+const dummyDockW = byId<HTMLElement>('dummy-dock-W');
+const dummyCardsW = byId<HTMLElement>('dummy-cards-W');
+const dummyDockE = byId<HTMLElement>('dummy-dock-E');
+const dummyCardsE = byId<HTMLElement>('dummy-cards-E');
 
 const auctionPanel = byId<HTMLElement>('auction-panel');
 const auctionTitle = byId<HTMLElement>('auction-title');
@@ -126,6 +133,7 @@ const resetConfirmMsg = byId<HTMLElement>('reset-confirm-msg');
 
 // Settings controls
 const setBiddingSystem = byId<HTMLSelectElement>('set-bidding-system');
+const setGameSpeed = byId<HTMLSelectElement>('set-game-speed');
 const setHumanDeclares = byId<HTMLInputElement>('set-human-declares');
 const setBidTooltips = byId<HTMLInputElement>('set-bid-tooltips');
 const setHints = byId<HTMLInputElement>('set-hints');
@@ -598,6 +606,7 @@ function render(state: GameStateSnapshot): void {
 
   // Sync Settings dialog inputs
   setBiddingSystem.value = state.settings.biddingSystem;
+  setGameSpeed.value = state.settings.gameSpeed;
   setHumanDeclares.checked = state.settings.humanAlwaysDeclares;
   setBidTooltips.checked = state.settings.showBidTooltips;
   setHints.checked = state.settings.showHints;
@@ -654,8 +663,12 @@ function render(state: GameStateSnapshot): void {
     if (state.contract) {
       const target = 6 + state.contract.level;
       const sideTricks = state.contract.side === 'NS' ? state.tricksNS : state.tricksEW;
+      const declLabel =
+        state.contract.declarer === 'S'
+          ? 'South'
+          : state.bots[state.contract.declarer].name;
       hudContract.hidden = false;
-      hudContract.textContent = `${formatContract(state.contract)} ${state.contract.declarer} (${sideTricks}/${target})`;
+      hudContract.innerHTML = `<span class="suit-${state.contract.strain}" style="background:#fffdf8;padding:0.06rem 0.36rem;border-radius:6px;margin-right:0.3rem;">${formatContract(state.contract)}</span>by ${declLabel} • ${sideTricks}/${target}`;
     } else {
       hudContract.hidden = true;
     }
@@ -701,32 +714,49 @@ function render(state: GameStateSnapshot): void {
     renderAuction(state);
     renderLastTrick(state);
 
-    // Dummy hand dock (visible once opening lead is played)
+    // Positional Dummy hand dock: renders in front of the ACTUAL Dummy seat (N top, W left, E right)!
     const dummySeat = controller.getVisibleDummySeat();
-    if (state.screen === 'play' && dummySeat && state.hands[dummySeat].length > 0) {
-      dummyDock.hidden = false;
-      const isDummyTurn = state.turnSeat === dummySeat;
-      const canPlayDummy = isDummyTurn && controller.isHumanControlledSeat(dummySeat);
-      const dummyOwner = dummySeat === 'S' ? 'Your Hand (Dummy)' : `${state.bots[dummySeat].name} (Dummy)`;
-      dummyLabel.textContent = canPlayDummy ? `${dummyOwner} — Play a card from Dummy` : dummyOwner;
-      dummyCardsEl.innerHTML = '';
-      dummyCardsEl.style.setProperty('--hand-div', String(Math.max(1, state.hands[dummySeat].length - 1)));
+    const showDummyN = state.screen === 'play' && dummySeat === 'N' && state.hands.N.length > 0;
+    const showDummyW = state.screen === 'play' && dummySeat === 'W' && state.hands.W.length > 0;
+    const showDummyE = state.screen === 'play' && dummySeat === 'E' && state.hands.E.length > 0;
+
+    dummyDockN.hidden = !showDummyN;
+    dummyDockW.hidden = !showDummyW;
+    dummyDockE.hidden = !showDummyE;
+    sideColW.classList.toggle('has-dummy', showDummyW);
+    sideColE.classList.toggle('has-dummy', showDummyE);
+
+    const populateDummyCards = (seat: 'N' | 'W' | 'E', container: HTMLElement): void => {
+      const isDummyTurn = state.turnSeat === seat;
+      const canPlayDummy = isDummyTurn && controller.isHumanControlledSeat(seat);
+      container.innerHTML = '';
+      container.style.setProperty('--hand-div', String(Math.max(1, state.hands[seat].length - 1)));
       const legalDummyIds = new Set(
-        canPlayDummy ? getLegalCards(state.hands[dummySeat], state.currentTrick).map((c) => c.id) : [],
+        canPlayDummy ? getLegalCards(state.hands[seat], state.currentTrick).map((c) => c.id) : [],
       );
-      for (const card of state.hands[dummySeat]) {
-        dummyCardsEl.appendChild(
+      for (const card of state.hands[seat]) {
+        container.appendChild(
           createCardButton(card, {
             legal: !canPlayDummy || legalDummyIds.has(card.id),
             interactive: canPlayDummy,
             selected: canPlayDummy && state.selectedCardId === card.id,
             hinted: canPlayDummy && state.hint?.suggestedCardId === card.id,
-            onTap: (isTouch) => controller.handleCardTap(dummySeat, card.id, isTouch),
+            onTap: (isTouch) => controller.handleCardTap(seat, card.id, isTouch),
           }),
         );
       }
-    } else {
-      dummyDock.hidden = true;
+    };
+
+    if (showDummyN) {
+      const canPlayDummy = state.turnSeat === 'N' && controller.isHumanControlledSeat('N');
+      dummyLabelN.textContent = canPlayDummy
+        ? `${state.bots.N.name} (Dummy) — Play a card from Dummy`
+        : `${state.bots.N.name} (Dummy)`;
+      populateDummyCards('N', dummyCardsN);
+    } else if (showDummyW) {
+      populateDummyCards('W', dummyCardsW);
+    } else if (showDummyE) {
+      populateDummyCards('E', dummyCardsE);
     }
 
     // South hand dock
@@ -741,6 +771,9 @@ function render(state: GameStateSnapshot): void {
         state.turnSeat === 'S'
           ? 'Your turn to bid'
           : `${state.bots[state.turnSeat].name} is thinking…`;
+    } else if (state.currentTrick.cards.length === 4 && state.currentTrick.winner) {
+      const w = state.currentTrick.winner;
+      southStatus.textContent = w === 'S' ? 'You win the trick!' : `${state.bots[w].name} wins the trick`;
     } else if (southPlayTurn) {
       southStatus.textContent = state.selectedCardId
         ? 'Tap card again to play'
@@ -748,7 +781,7 @@ function render(state: GameStateSnapshot): void {
     } else if (dummyPlayTurn) {
       southStatus.textContent = 'Your turn — play a card from Dummy above';
     } else if (watchingBotDeclare) {
-      southStatus.textContent = `${state.bots.N.name} is declaring this hand…`;
+      southStatus.textContent = `${state.bots.N.name} is declaring (you are Dummy)…`;
     } else {
       const who = state.turnSeat === 'S' ? 'You' : state.bots[state.turnSeat].name;
       southStatus.textContent = `${who} to play…`;
@@ -845,11 +878,11 @@ function render(state: GameStateSnapshot): void {
     renderStatsDialog(state);
   }
 
-  // Frame the 3D top-down playing table strictly inside the open middle arena
+  // Frame the 3D top-down playing table strictly inside the open felt window
   if (state.screen === 'auction' || state.screen === 'play') {
     requestAnimationFrame(() => {
-      const r = middleArena.getBoundingClientRect();
-      if (r.height > 80) {
+      const r = feltWindow.getBoundingClientRect();
+      if (r.height > 80 && r.width > 80) {
         tableScene.setPlayViewport({ top: r.top, bottom: r.bottom, left: r.left, right: r.right });
       }
     });
@@ -860,8 +893,8 @@ function render(state: GameStateSnapshot): void {
 
 window.addEventListener('resize', () => {
   if (latestState && (latestState.screen === 'auction' || latestState.screen === 'play')) {
-    const r = middleArena.getBoundingClientRect();
-    if (r.height > 80) {
+    const r = feltWindow.getBoundingClientRect();
+    if (r.height > 80 && r.width > 80) {
       tableScene.setPlayViewport({ top: r.top, bottom: r.bottom, left: r.left, right: r.right });
     }
   }
@@ -991,6 +1024,9 @@ btnReplayDeal.addEventListener('click', () => {
 // Settings dialog listeners
 setBiddingSystem.addEventListener('change', () =>
   controller.updateSettings({ biddingSystem: setBiddingSystem.value as BiddingSystem }),
+);
+setGameSpeed.addEventListener('change', () =>
+  controller.updateSettings({ gameSpeed: setGameSpeed.value as GameSpeed }),
 );
 setHumanDeclares.addEventListener('change', () =>
   controller.updateSettings({ humanAlwaysDeclares: setHumanDeclares.checked }),
