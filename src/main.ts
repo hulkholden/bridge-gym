@@ -169,14 +169,17 @@ function populateBotSelects(): void {
     for (const bot of BOT_CATALOG) {
       const opt = document.createElement('option');
       opt.value = bot.id;
-      opt.textContent = `${bot.name} — ${bot.styleTags.join(' / ')}`;
+      opt.textContent = bot.name;
       sel.appendChild(opt);
     }
   }
 }
 
-function formatBotMeta(bot: BotProfile): string {
-  return `${bot.title}. ${bot.tagline}`;
+function renderBotMeta(el: HTMLElement, bot: BotProfile): void {
+  const tagsHtml = bot.styleTags
+    .map((tag) => `<span class="bot-style-tag">${tag}</span>`)
+    .join('');
+  el.innerHTML = `<span class="bot-style-tags">${tagsHtml}</span><span>${bot.title}. ${bot.tagline}</span>`;
 }
 
 function shuffleUniqueBots(): void {
@@ -623,9 +626,9 @@ function render(state: GameStateSnapshot): void {
   selectPartner.value = state.settings.partnerId;
   selectWest.value = state.settings.westId;
   selectEast.value = state.settings.eastId;
-  metaPartner.textContent = formatBotMeta(state.bots.N);
-  metaWest.textContent = formatBotMeta(state.bots.W);
-  metaEast.textContent = formatBotMeta(state.bots.E);
+  renderBotMeta(metaPartner, state.bots.N);
+  renderBotMeta(metaWest, state.bots.W);
+  renderBotMeta(metaEast, state.bots.E);
 
   for (const btn of segFormat.querySelectorAll<HTMLButtonElement>('button')) {
     btn.classList.toggle('is-selected', btn.dataset.format === state.settings.matchFormat);
