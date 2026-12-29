@@ -1,6 +1,7 @@
 import { SoundEffects } from './audio/soundEffects';
 import { explainCall } from './bridge/bidding';
 import { getNumberCardPips, isCourtRank } from './bridge/cardPips';
+import { getAlternatingDummySuitOrder } from './bridge/cards';
 import { getLegalCards, isCallLegal } from './bridge/rules';
 import {
   formatCall,
@@ -717,50 +718,50 @@ function render(state: GameStateSnapshot): void {
     renderAuction(state);
     renderLastTrick(state);
 
-    // Positional Dummy hand dock: renders in front of the ACTUAL Dummy seat (N top, W left, E right)!
+    // All 3 opposite/side Dummy hands (N, E, W) now render directly on the 3D green baize playing surface!
+    // Only authentic South Dummy (when humanAlwaysDeclares is off & North declares) uses the bottom dock.
     const dummySeat = controller.getVisibleDummySeat();
-    const showDummyN = state.screen === 'play' && dummySeat === 'N' && state.hands.N.length > 0;
-    const showDummyW = state.screen === 'play' && dummySeat === 'W' && state.hands.W.length > 0;
-    const showDummyE = state.screen === 'play' && dummySeat === 'E' && state.hands.E.length > 0;
+    dummyDockN.hidden = true;
+    dummyDockW.hidden = true;
+    dummyDockE.hidden = true;
+    sideColW.classList.remove('has-dummy');
+    sideColE.classList.remove('has-dummy');
 
-    dummyDockN.hidden = !showDummyN;
-    dummyDockW.hidden = !showDummyW;
-    dummyDockE.hidden = !showDummyE;
-    sideColW.classList.toggle('has-dummy', showDummyW);
-    sideColE.classList.toggle('has-dummy', showDummyE);
-
-    const populateDummyCards = (seat: 'N' | 'W' | 'E', container: HTMLElement): void => {
-      const isDummyTurn = state.turnSeat === seat;
-      const canPlayDummy = isDummyTurn && controller.isHumanControlledSeat(seat);
+    const renderGroupedSuitStacks = (
+      container: HTMLElement,
+      seat: Seat,
+      cards: readonly Card[],
+      canInteract: boolean,
+    ): void => {
       container.innerHTML = '';
-      container.style.setProperty('--hand-div', String(Math.max(1, state.hands[seat].length - 1)));
-      const legalDummyIds = new Set(
-        canPlayDummy ? getLegalCards(state.hands[seat], state.currentTrick).map((c) => c.id) : [],
+      const legalIds = new Set(
+        canInteract ? getLegalCards(cards, state.currentTrick).map((c) => c.id) : [],
       );
-      for (const card of state.hands[seat]) {
-        container.appendChild(
-          createCardButton(card, {
-            legal: !canPlayDummy || legalDummyIds.has(card.id),
-            interactive: canPlayDummy,
-            selected: canPlayDummy && state.selectedCardId === card.id,
-            hinted: canPlayDummy && state.hint?.suggestedCardId === card.id,
-            onTap: (isTouch) => controller.handleCardTap(seat, card.id, isTouch),
-          }),
-        );
+      const suitOrder = getAlternatingDummySuitOrder(state.contract?.strain);
+
+      for (const suit of suitOrder) {
+        const suitCards = cards
+          .filter((c) => c.suit === suit)
+          .sort((a, b) => b.rank - a.rank);
+        if (suitCards.length === 0) continue;
+
+        const col = document.createElement('div');
+        col.className = `dummy-suit-col${suitCards.length >= 6 ? ' is-tall-suit' : ''}`;
+
+        for (const card of suitCards) {
+          col.appendChild(
+            createCardButton(card, {
+              legal: !canInteract || legalIds.has(card.id),
+              interactive: canInteract,
+              selected: canInteract && state.selectedCardId === card.id,
+              hinted: canInteract && state.hint?.suggestedCardId === card.id,
+              onTap: (isTouch) => controller.handleCardTap(seat, card.id, isTouch),
+            }),
+          );
+        }
+        container.appendChild(col);
       }
     };
-
-    if (showDummyN) {
-      const canPlayDummy = state.turnSeat === 'N' && controller.isHumanControlledSeat('N');
-      dummyLabelN.textContent = canPlayDummy
-        ? `${state.bots.N.name} (Dummy) — Play a card from Dummy`
-        : `${state.bots.N.name} (Dummy)`;
-      populateDummyCards('N', dummyCardsN);
-    } else if (showDummyW) {
-      populateDummyCards('W', dummyCardsW);
-    } else if (showDummyE) {
-      populateDummyCards('E', dummyCardsE);
-    }
 
     // South hand dock
     const southPlayTurn = state.screen === 'play' && state.turnSeat === 'S' && controller.isHumanControlledSeat('S');
@@ -782,7 +783,9 @@ function render(state: GameStateSnapshot): void {
         ? 'Tap card again to play'
         : 'Your turn — play from your hand';
     } else if (dummyPlayTurn) {
-      southStatus.textContent = 'Your turn — play a card from Dummy above';
+      southStatus.textContent = state.selectedCardId
+        ? 'Tap card again to play from Dummy'
+        : `Your turn — play a card from ${state.bots.N.name} (Dummy)`;
     } else if (watchingBotDeclare) {
       southStatus.textContent = `${state.bots.N.name} is declaring (you are Dummy)…`;
     } else {
@@ -791,22 +794,30 @@ function render(state: GameStateSnapshot): void {
     }
 
     southHcpPill.textContent = `${state.southHcp} HCP`;
-    southHandEl.innerHTML = '';
-    southHandEl.style.setProperty('--hand-div', String(Math.max(1, state.hands.S.length - 1)));
-    const legalSouthIds = new Set(
-      southPlayTurn ? getLegalCards(state.hands.S, state.currentTrick).map((c) => c.id) : [],
-    );
+    const southIsDummy = state.screen === 'play' && dummySeat === 'S';
+    southHandEl.classList.toggle('is-grouped-dummy', southIsDummy);
+    southHandEl.classList.toggle('dummy-cards-grouped', southIsDummy);
 
-    for (const card of state.hands.S) {
-      southHandEl.appendChild(
-        createCardButton(card, {
-          legal: !southPlayTurn || legalSouthIds.has(card.id),
-          interactive: southPlayTurn,
-          selected: southPlayTurn && state.selectedCardId === card.id,
-          hinted: southPlayTurn && state.hint?.suggestedCardId === card.id,
-          onTap: (isTouch) => controller.handleCardTap('S', card.id, isTouch),
-        }),
+    if (southIsDummy) {
+      renderGroupedSuitStacks(southHandEl, 'S', state.hands.S, false);
+    } else {
+      southHandEl.innerHTML = '';
+      southHandEl.style.setProperty('--hand-div', String(Math.max(1, state.hands.S.length - 1)));
+      const legalSouthIds = new Set(
+        southPlayTurn ? getLegalCards(state.hands.S, state.currentTrick).map((c) => c.id) : [],
       );
+
+      for (const card of state.hands.S) {
+        southHandEl.appendChild(
+          createCardButton(card, {
+            legal: !southPlayTurn || legalSouthIds.has(card.id),
+            interactive: southPlayTurn,
+            selected: southPlayTurn && state.selectedCardId === card.id,
+            hinted: southPlayTurn && state.hint?.suggestedCardId === card.id,
+            onTap: (isTouch) => controller.handleCardTap('S', card.id, isTouch),
+          }),
+        );
+      }
     }
   }
 

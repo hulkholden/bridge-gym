@@ -148,6 +148,9 @@ export class BridgeGameController {
     this.sfx.setMuted(this.settings.muted);
     this.tableScene.setFourColorDeck(this.settings.fourColorDeck);
     this.tableScene.setAnimationSpeed(this.settings.gameSpeed);
+    this.tableScene.setDummyTapHandler((seat, cardId, isTouch) => {
+      this.handleCardTap(seat, cardId, isTouch);
+    });
   }
 
   private speedTiming() {
@@ -200,8 +203,39 @@ export class BridgeGameController {
   }
 
   private emit(): void {
+    this.syncSideDummy3D();
     const snap = this.getSnapshot();
     for (const fn of this.listeners) fn(snap);
+  }
+
+  private syncSideDummy3D(): void {
+    const dummySeat = this.getVisibleDummySeat();
+    if (
+      this.screen === 'play' &&
+      this.contract &&
+      (dummySeat === 'N' || dummySeat === 'E' || dummySeat === 'W') &&
+      this.hands[dummySeat].length > 0
+    ) {
+      const canPlayDummy =
+        dummySeat === 'N' &&
+        this.turnSeat === 'N' &&
+        this.isHumanControlledSeat('N');
+      const legalIds = canPlayDummy
+        ? new Set(getLegalCards(this.hands.N, this.currentTrick).map((c) => c.id))
+        : undefined;
+
+      this.tableScene.setDummyHand({
+        seat: dummySeat,
+        cards: this.hands[dummySeat],
+        trumpStrain: this.contract.strain,
+        interactive: canPlayDummy,
+        legalIds,
+        selectedCardId: canPlayDummy ? this.selectedCardId : null,
+        hintedCardId: canPlayDummy ? (this.hint?.suggestedCardId ?? null) : null,
+      });
+    } else {
+      this.tableScene.setDummyHand(null);
+    }
   }
 
   private clearTimers(): void {
@@ -566,6 +600,7 @@ export class BridgeGameController {
     hand.splice(idx, 1);
     this.hands[seat] = sortHand(hand);
     this.currentTrick.cards.push({ seat, card });
+    this.syncSideDummy3D();
     this.tableScene.playCardToTable(seat, card);
     this.sfx.play('card-play');
 

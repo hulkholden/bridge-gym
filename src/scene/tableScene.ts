@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
 import { getNumberCardPips, isCourtRank } from '../bridge/cardPips';
+import { getAlternatingDummySuitOrder } from '../bridge/cards';
 import {
   formatContract,
   rankLabel,
@@ -8,6 +9,7 @@ import {
   type Card,
   type Contract,
   type Seat,
+  type Strain,
   type Suit,
 } from '../bridge/types';
 import type { GameSpeed } from '../storage/stats';
@@ -89,7 +91,23 @@ function drawRoundedRect(
   ctx.closePath();
 }
 
-function createCardTexture(card: Card, fourColor: boolean): THREE.CanvasTexture {
+type CardVisualState = 'normal' | 'playable' | 'selected' | 'hint' | 'muted';
+
+export interface DummyHand3DConfig {
+  readonly seat: 'N' | 'E' | 'W';
+  readonly cards: readonly Card[];
+  readonly trumpStrain?: Strain;
+  readonly interactive: boolean;
+  readonly legalIds?: ReadonlySet<string>;
+  readonly selectedCardId?: string | null;
+  readonly hintedCardId?: string | null;
+}
+
+function createCardTexture(
+  card: Card,
+  fourColor: boolean,
+  visual: CardVisualState = 'normal',
+): THREE.CanvasTexture {
   const w = 512;
   const h = 716;
   const canvas = document.createElement('canvas');
@@ -100,35 +118,58 @@ function createCardTexture(card: Card, fourColor: boolean): THREE.CanvasTexture 
   // Transparent corners outside the rounded playing card
   ctx.clearRect(0, 0, w, h);
 
-  // Crisp ivory card face matching .card-btn 1-to-1
+  // 100% opaque cardstock face (soft muted stone when illegal, crisp ivory otherwise)
   const bgGrad = ctx.createLinearGradient(0, 0, 0, h);
-  bgGrad.addColorStop(0, '#fffdf9');
-  bgGrad.addColorStop(1, '#f7f1e4');
-  drawRoundedRect(ctx, 8, 8, w - 16, h - 16, 44);
+  if (visual === 'muted') {
+    bgGrad.addColorStop(0, '#e3ded2');
+    bgGrad.addColorStop(1, '#d6d0c2');
+  } else {
+    bgGrad.addColorStop(0, '#fffdf9');
+    bgGrad.addColorStop(1, '#f7f1e4');
+  }
+
+  const borderW =
+    visual === 'selected' || visual === 'hint'
+      ? 26
+      : visual === 'playable'
+        ? 20
+        : 10;
+  const borderInset = borderW / 2 + 2;
+  drawRoundedRect(ctx, borderInset, borderInset, w - borderInset * 2, h - borderInset * 2, 42);
   ctx.fillStyle = bgGrad;
   ctx.fill();
-  ctx.strokeStyle = '#b5ab96';
-  ctx.lineWidth = 10;
+
+  if (visual === 'selected' || visual === 'hint') {
+    ctx.strokeStyle = '#ffd86b';
+  } else if (visual === 'playable') {
+    ctx.strokeStyle = '#dfae42';
+  } else if (visual === 'muted') {
+    ctx.strokeStyle = '#a8a091';
+  } else {
+    ctx.strokeStyle = '#b5ab96';
+  }
+  ctx.lineWidth = borderW;
   ctx.stroke();
 
   const color = suitHex(card.suit, fourColor);
   const rank = rankLabel(card.rank);
   const sym = strainSymbol(card.suit);
 
-  // Top-left jumbo corner index — exact same proportions as the hand cards!
+  // Unified classic index: bold rank cleanly in the top 21% strip, suit symbol directly below it.
+  // Stacking cards in Dummy exposes ONLY the crisp rank without any overlapping suit or pips!
   ctx.fillStyle = color;
   ctx.textAlign = 'center';
   ctx.textBaseline = 'top';
-  ctx.font = rank === '10' ? `800 132px ${CARD_UI_FONT}` : `800 156px ${CARD_UI_FONT}`;
-  ctx.fillText(rank, 94, 24);
-  ctx.font = `800 158px ${CARD_UI_FONT}`;
-  ctx.fillText(sym, 94, 174);
+  ctx.font = rank === '10' ? `800 116px ${CARD_UI_FONT}` : `800 134px ${CARD_UI_FONT}`;
+  ctx.fillText(rank, 92, 22);
+  ctx.font = `800 136px ${CARD_UI_FONT}`;
+  ctx.fillText(sym, 92, 162);
 
-  // Inner artwork box matching .card-body (inset: 8% 5% 8% 34%) 1-to-1!
-  const innerX = w * 0.34;
-  const innerY = h * 0.08;
-  const innerW = w * (1 - 0.34 - 0.05);
-  const innerH = h * (1 - 0.08 - 0.08);
+  // Inner artwork box starts cleanly below the top rank band (y >= 166)
+  const innerX = 176;
+  const innerY = 166;
+  const innerW = w - innerX - 30;
+  const innerH = h - innerY - 46;
   const innerCx = innerX + innerW / 2;
   const innerCy = innerY + innerH / 2;
 
@@ -136,8 +177,7 @@ function createCardTexture(card: Card, fourColor: boolean): THREE.CanvasTexture 
   ctx.fillStyle = color;
 
   if (pips) {
-    // 31cqi for 2..7, 25cqi for 8..10 — identical to hand cards
-    const pipSize = card.rank >= 8 ? 128 : 158;
+    const pipSize = card.rank >= 8 ? 114 : 138;
     ctx.font = `700 ${pipSize}px ${CARD_UI_FONT}`;
     ctx.textAlign = 'center';
     ctx.textBaseline = 'middle';
@@ -152,12 +192,11 @@ function createCardTexture(card: Card, fourColor: boolean): THREE.CanvasTexture 
       ctx.restore();
     }
   } else if (isCourtRank(card.rank)) {
-    // Royal court badge matching .card-court-badge 1-to-1
     const bw = innerW * 0.92;
     const bh = innerH * 0.88;
     const bx = innerCx - bw / 2;
     const by = innerCy - bh / 2;
-    drawRoundedRect(ctx, bx, by, bw, bh, 26);
+    drawRoundedRect(ctx, bx, by, bw, bh, 24);
     ctx.fillStyle = 'rgba(216, 180, 108, 0.16)';
     ctx.fill();
     ctx.strokeStyle = '#cbb06e';
@@ -167,15 +206,14 @@ function createCardTexture(card: Card, fourColor: boolean): THREE.CanvasTexture 
     ctx.fillStyle = color;
     ctx.textAlign = 'center';
     ctx.textBaseline = 'middle';
-    ctx.font = `800 174px ${CARD_UI_FONT}`;
-    ctx.fillText(rank, innerCx, innerCy - 60);
-    ctx.font = `700 152px ${CARD_UI_FONT}`;
-    ctx.fillText(sym, innerCx, innerCy + 106);
+    ctx.font = `800 166px ${CARD_UI_FONT}`;
+    ctx.fillText(rank, innerCx, innerCy - 54);
+    ctx.font = `700 140px ${CARD_UI_FONT}`;
+    ctx.fillText(sym, innerCx, innerCy + 96);
   } else {
-    // Ace centerpiece matching .card-center-suit (54cqi)
     ctx.textAlign = 'center';
     ctx.textBaseline = 'middle';
-    ctx.font = `700 276px ${CARD_UI_FONT}`;
+    ctx.font = `700 250px ${CARD_UI_FONT}`;
     ctx.fillText(sym, innerCx, innerCy + 8);
   }
 
@@ -264,9 +302,17 @@ export class TableScene {
   private scene: THREE.Scene;
   private camera: THREE.PerspectiveCamera;
   private cardGroup = new THREE.Group();
+  private dummyGroup = new THREE.Group();
+  private dummyHitMeshes: THREE.Mesh[] = [];
   private cardGeo: THREE.PlaneGeometry;
+  private dummyCardGeo: THREE.PlaneGeometry;
   private watermarkMesh: THREE.Mesh;
   private watermarkContract: Contract | null = null;
+  private dummyConfig: DummyHand3DConfig | null = null;
+  private hoveredDummyCardId: string | null = null;
+  private onDummyCardTap: ((seat: Seat, cardId: string, isTouch: boolean) => void) | null = null;
+  private raycaster = new THREE.Raycaster();
+  private pointerNdc = new THREE.Vector2();
   private textureCache = new Map<string, THREE.CanvasTexture>();
   private activeAnims: ActiveCardAnim[] = [];
   private fourColor = false;
@@ -310,6 +356,9 @@ export class TableScene {
     this.cardGeo = new THREE.PlaneGeometry(0.18, 0.252);
     this.cardGeo.rotateX(-Math.PI / 2);
 
+    this.dummyCardGeo = new THREE.PlaneGeometry(0.126, 0.176);
+    this.dummyCardGeo.rotateX(-Math.PI / 2);
+
     const watermarkGeo = new THREE.PlaneGeometry(0.64, 0.64);
     watermarkGeo.rotateX(-Math.PI / 2);
     const watermarkMat = new THREE.MeshBasicMaterial({
@@ -323,11 +372,14 @@ export class TableScene {
     this.scene.add(this.watermarkMesh);
 
     this.setupLightsAndFloor();
+    this.scene.add(this.dummyGroup);
     this.scene.add(this.cardGroup);
     this.loadTableModel();
 
     this.handleResize();
     window.addEventListener('resize', this.handleResize);
+    this.canvas.addEventListener('pointermove', this.handleCanvasPointerMove);
+    this.canvas.addEventListener('pointerup', this.handleCanvasPointerUp);
     this.loop();
   }
 
@@ -412,6 +464,13 @@ export class TableScene {
     if (this.watermarkContract) {
       this.setContractWatermark(this.watermarkContract);
     }
+    if (this.dummyConfig) {
+      this.setDummyHand(this.dummyConfig);
+    }
+  }
+
+  setDummyTapHandler(handler: (seat: Seat, cardId: string, isTouch: boolean) => void): void {
+    this.onDummyCardTap = handler;
   }
 
   setAnimationSpeed(speed: GameSpeed): void {
@@ -449,15 +508,243 @@ export class TableScene {
     this.watermarkMesh.visible = true;
   }
 
-  private getTexture(card: Card): THREE.CanvasTexture {
-    const key = `${card.id}:${this.fourColor ? '4' : '2'}`;
+  private getTexture(card: Card, visual: CardVisualState = 'normal'): THREE.CanvasTexture {
+    const key = `${card.id}:${this.fourColor ? '4' : '2'}:${visual}`;
     let tex = this.textureCache.get(key);
     if (!tex) {
-      tex = createCardTexture(card, this.fourColor);
+      tex = createCardTexture(card, this.fourColor, visual);
       this.textureCache.set(key, tex);
     }
     return tex;
   }
+
+  private clearDummyMeshes(): void {
+    this.dummyHitMeshes = [];
+    while (this.dummyGroup.children.length > 0) {
+      const child = this.dummyGroup.children[0]!;
+      this.dummyGroup.remove(child);
+      if (child instanceof THREE.Group) {
+        this.disposeCardGroup(child);
+      } else if (child instanceof THREE.Mesh) {
+        (child.material as THREE.Material).dispose();
+      }
+    }
+  }
+
+  private updateWatermarkLayout(): void {
+    const seat = this.dummyConfig?.seat;
+    if (seat === 'W') {
+      this.watermarkMesh.position.set(0.155, FELT_Y + 0.0005, 0);
+      this.watermarkMesh.scale.setScalar(0.76);
+    } else if (seat === 'E') {
+      this.watermarkMesh.position.set(-0.155, FELT_Y + 0.0005, 0);
+      this.watermarkMesh.scale.setScalar(0.76);
+    } else if (seat === 'N') {
+      this.watermarkMesh.position.set(0, FELT_Y + 0.0005, 0.16);
+      this.watermarkMesh.scale.setScalar(0.76);
+    } else {
+      this.watermarkMesh.position.set(0, FELT_Y + 0.0005, 0);
+      this.watermarkMesh.scale.setScalar(1);
+    }
+  }
+
+  /**
+   * Renders North, East, or West Dummy directly on the 3D green baize playing surface
+   * using the unified crisp card texture: grouped by suit, stacked tightly so only each
+   * underlying card's rank peeks out, and interactive via Three.js raycasting for North!
+   */
+  setDummyHand(config: DummyHand3DConfig | null): void {
+    this.clearDummyMeshes();
+
+    if (!config || config.cards.length === 0) {
+      this.dummyConfig = null;
+      this.hoveredDummyCardId = null;
+      this.canvas.style.cursor = 'default';
+      this.updateWatermarkLayout();
+      return;
+    }
+
+    this.dummyConfig = {
+      ...config,
+      cards: [...config.cards],
+      legalIds: config.legalIds ? new Set(config.legalIds) : undefined,
+    };
+    if (!config.interactive) {
+      this.hoveredDummyCardId = null;
+      this.canvas.style.cursor = 'default';
+    }
+    this.updateWatermarkLayout();
+
+    const suitOrder = getAlternatingDummySuitOrder(config.trumpStrain);
+    const groups: Card[][] = [];
+    for (const suit of suitOrder) {
+      const list = config.cards
+        .filter((c) => c.suit === suit)
+        .sort((a, b) => b.rank - a.rank); // Highest at outer edge, lowest fully visible at front
+      if (list.length > 0) groups.push(list);
+    }
+
+    const cardShort = 0.126;
+    const cardLong = 0.176;
+    const halfLong = cardLong / 2;
+    const outerEdge = 0.422;
+
+    let zStackIdx = 0;
+
+    if (config.seat === 'N') {
+      // North Dummy: up to 4 upright suit columns laid along the North edge of the green felt
+      const colPitch = 0.152;
+      const totalSpanX = (groups.length - 1) * colPitch;
+      const startX = -totalSpanX / 2;
+
+      for (let col = 0; col < groups.length; col++) {
+        const suitCards = groups[col]!;
+        const xPos = startX + col * colPitch;
+        // 0.041m step = ~23.3% of cardLong -> exposes ONLY the crisp bold rank with zero overlap!
+        const step =
+          suitCards.length <= 1
+            ? 0
+            : Math.min(0.041, 0.215 / (suitCards.length - 1));
+
+        for (let i = 0; i < suitCards.length; i++) {
+          const card = suitCards[i]!;
+          zStackIdx++;
+          const isLegal = !config.interactive || (config.legalIds?.has(card.id) ?? false);
+          const isSelected = config.interactive && config.selectedCardId === card.id;
+          const isHinted = config.interactive && config.hintedCardId === card.id;
+          const isHovered = config.interactive && isLegal && this.hoveredDummyCardId === card.id;
+
+          const visual: CardVisualState = !config.interactive
+            ? 'normal'
+            : isSelected
+              ? 'selected'
+              : isHinted
+                ? 'hint'
+                : isLegal
+                  ? 'playable'
+                  : 'muted';
+
+          const holder = new THREE.Group();
+          const shadowMat = new THREE.MeshBasicMaterial({
+            color: 0x06100a,
+            transparent: true,
+            opacity: isSelected || isHovered ? 0.4 : 0.28,
+            depthWrite: false,
+          });
+          const shadowMesh = new THREE.Mesh(this.dummyCardGeo, shadowMat);
+          shadowMesh.position.set(0.0025, -0.0003, 0.0035);
+          holder.add(shadowMesh);
+
+          const faceMat = new THREE.MeshBasicMaterial({
+            map: this.getTexture(card, visual),
+            transparent: true,
+            toneMapped: false,
+          });
+          const faceMesh = new THREE.Mesh(this.dummyCardGeo, faceMat);
+          faceMesh.userData = {
+            seat: 'N' as Seat,
+            cardId: card.id,
+            legal: config.interactive && isLegal,
+          };
+          holder.add(faceMesh);
+          this.dummyHitMeshes.push(faceMesh);
+
+          const zPos = -outerEdge + halfLong + i * step;
+          const baseY = FELT_Y + 0.001 + zStackIdx * 0.00045;
+          const popUp = isSelected || isHovered || isHinted;
+
+          holder.position.set(xPos, popUp ? baseY + 0.022 : baseY, popUp ? zPos + 0.012 : zPos);
+          if (popUp) holder.scale.setScalar(1.07);
+          this.dummyGroup.add(holder);
+        }
+      }
+      return;
+    }
+
+    // East or West Dummy: 4 rotated-90-degree suit rows laid along the East/West edge of the green felt
+    const rowPitch = 0.146;
+    const totalSpanZ = (groups.length - 1) * rowPitch;
+    const startZ = -totalSpanZ / 2;
+    const dir = config.seat === 'W' ? 1 : -1;
+    // West (+PI/2) puts top edge on Left; East (-PI/2) puts top edge on Right
+    const rotY = config.seat === 'W' ? Math.PI / 2 : -Math.PI / 2;
+
+    for (let row = 0; row < groups.length; row++) {
+      const suitCards = groups[row]!;
+      const zPos = startZ + row * rowPitch;
+      const step =
+        suitCards.length <= 1
+          ? 0
+          : Math.min(0.041, 0.175 / (suitCards.length - 1));
+
+      for (let i = 0; i < suitCards.length; i++) {
+        const card = suitCards[i]!;
+        zStackIdx++;
+        const holder = new THREE.Group();
+
+        const shadowMat = new THREE.MeshBasicMaterial({
+          color: 0x06100a,
+          transparent: true,
+          opacity: 0.28,
+          depthWrite: false,
+        });
+        const shadowMesh = new THREE.Mesh(this.dummyCardGeo, shadowMat);
+        shadowMesh.position.set(0.0025 * dir, -0.0003, 0.003);
+        holder.add(shadowMesh);
+
+        const faceMat = new THREE.MeshBasicMaterial({
+          map: this.getTexture(card, 'normal'),
+          transparent: true,
+          toneMapped: false,
+        });
+        const faceMesh = new THREE.Mesh(this.dummyCardGeo, faceMat);
+        holder.add(faceMesh);
+
+        const xPos =
+          config.seat === 'W'
+            ? -outerEdge + halfLong + i * step
+            : outerEdge - halfLong - i * step;
+
+        holder.position.set(xPos, FELT_Y + 0.001 + zStackIdx * 0.0004, zPos);
+        holder.rotation.y = rotY;
+        this.dummyGroup.add(holder);
+      }
+    }
+    void cardShort;
+  }
+
+  private raycastDummyCard(clientX: number, clientY: number): { seat: Seat; cardId: string; legal: boolean } | null {
+    if (!this.dummyConfig?.interactive || this.dummyHitMeshes.length === 0) return null;
+    const rect = this.canvas.getBoundingClientRect();
+    if (rect.width <= 0 || rect.height <= 0) return null;
+    this.pointerNdc.x = ((clientX - rect.left) / rect.width) * 2 - 1;
+    this.pointerNdc.y = -((clientY - rect.top) / rect.height) * 2 + 1;
+
+    this.raycaster.setFromCamera(this.pointerNdc, this.camera);
+    const hits = this.raycaster.intersectObjects(this.dummyHitMeshes, false);
+    if (hits.length === 0) return null;
+    const top = hits[0]!.object.userData as { seat?: Seat; cardId?: string; legal?: boolean };
+    if (!top.seat || !top.cardId) return null;
+    return { seat: top.seat, cardId: top.cardId, legal: Boolean(top.legal) };
+  }
+
+  private handleCanvasPointerMove = (e: PointerEvent): void => {
+    if (e.pointerType === 'touch' || !this.dummyConfig?.interactive) return;
+    const hit = this.raycastDummyCard(e.clientX, e.clientY);
+    const nextHover = hit && hit.legal ? hit.cardId : null;
+    this.canvas.style.cursor = nextHover ? 'pointer' : 'default';
+    if (nextHover !== this.hoveredDummyCardId) {
+      this.hoveredDummyCardId = nextHover;
+      this.setDummyHand(this.dummyConfig);
+    }
+  };
+
+  private handleCanvasPointerUp = (e: PointerEvent): void => {
+    if (!this.dummyConfig?.interactive || !this.onDummyCardTap) return;
+    const hit = this.raycastDummyCard(e.clientX, e.clientY);
+    if (!hit || !hit.legal) return;
+    this.onDummyCardTap(hit.seat, hit.cardId, e.pointerType === 'touch');
+  };
 
   private disposeCardGroup(group: THREE.Group): void {
     group.traverse((obj) => {
@@ -470,6 +757,14 @@ export class TableScene {
   playCardToTable(seat: Seat, card: Card): void {
     this.stackCounter++;
     const cardHolder = new THREE.Group();
+
+    const dummySeat = this.dummyConfig?.seat ?? null;
+    const hasEdgeDummy = dummySeat !== null;
+    const trickCenterX =
+      dummySeat === 'W' ? 0.155 : dummySeat === 'E' ? -0.155 : 0;
+    const trickCenterZ = dummySeat === 'N' ? 0.16 : 0;
+    const trickScale = hasEdgeDummy ? 0.85 : 1;
+    const spreadScale = hasEdgeDummy ? 0.76 : 1;
 
     // Subtle soft shadow plane directly beneath the card so it sits naturally on the 3D felt
     const shadowMat = new THREE.MeshBasicMaterial({
@@ -490,12 +785,16 @@ export class TableScene {
     });
     const faceMesh = new THREE.Mesh(this.cardGeo, faceMat);
     cardHolder.add(faceMesh);
+    cardHolder.scale.setScalar(trickScale);
 
     const startPos = SEAT_ORIGINS[seat].clone();
-    const jitterX = (Math.random() - 0.5) * 0.012;
-    const jitterZ = (Math.random() - 0.5) * 0.012;
-    const endPos = SEAT_TARGETS[seat].clone().add(
-      new THREE.Vector3(jitterX, 0.002 + this.stackCounter * 0.0018, jitterZ),
+    const jitterX = (Math.random() - 0.5) * 0.01;
+    const jitterZ = (Math.random() - 0.5) * 0.01;
+    const baseTarget = SEAT_TARGETS[seat];
+    const endPos = new THREE.Vector3(
+      trickCenterX + baseTarget.x * spreadScale + jitterX,
+      FELT_Y + 0.007 + this.stackCounter * 0.0018,
+      trickCenterZ + baseTarget.z * spreadScale + jitterZ,
     );
 
     // Keep all played cards upright toward Mum (with just a tiny organic tilt) for instant readability!
@@ -657,9 +956,13 @@ export class TableScene {
   dispose(): void {
     cancelAnimationFrame(this.rafId);
     window.removeEventListener('resize', this.handleResize);
+    this.canvas.removeEventListener('pointermove', this.handleCanvasPointerMove);
+    this.canvas.removeEventListener('pointerup', this.handleCanvasPointerUp);
     this.clearTableCards();
+    this.clearDummyMeshes();
     for (const tex of this.textureCache.values()) tex.dispose();
     this.cardGeo.dispose();
+    this.dummyCardGeo.dispose();
     this.renderer.dispose();
   }
 }

@@ -117,12 +117,6 @@
 
         <!-- North seat badge -->
         <div class="seat-badge seat-north" id="badge-N"></div>
-
-        <!-- North Dummy hand display (shown only when North is Dummy) -->
-        <section id="dummy-dock-N" class="dummy-dock dummy-dock-north" hidden aria-label="North Dummy Hand">
-          <div class="dummy-label" id="dummy-label-N">Dummy</div>
-          <div class="dummy-cards" id="dummy-cards-N"></div>
-        </section>
       </div>
 
       <!-- ZONE 2: Open center arena (West/East columns + Center Felt Window strictly between Top and South!) -->
@@ -135,6 +129,12 @@
         </div>
 
         <div class="felt-window" id="felt-window">
+          <!-- North Dummy hand laid directly on the North edge of the green baize in 4 grouped suit stacks -->
+          <section id="dummy-dock-N" class="dummy-dock dummy-dock-north" hidden aria-label="North Dummy Hand">
+            <div class="dummy-label" id="dummy-label-N">Dummy</div>
+            <div class="dummy-cards-grouped" id="dummy-cards-N"></div>
+          </section>
+
           <!-- Auction panel (compact two-row bidding box + collapsible bid history) -->
           <section id="auction-panel" class="auction-panel" hidden aria-label="Bidding Auction">
             <div class="auction-head">

@@ -6,6 +6,7 @@ import {
   type HandEvaluation,
   type Rank,
   type Seat,
+  type Strain,
   type Suit,
 } from './types';
 
@@ -13,6 +14,22 @@ export const RANKS: readonly Rank[] = [2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 1
 
 /** Display order alternates black & red suits so adjacent suits never blur together. */
 export const DISPLAY_SUIT_ORDER: readonly Suit[] = ['S', 'H', 'C', 'D'];
+
+/** Official Bridge Dummy suit order: trump suit first, alternating black & red. */
+export function getAlternatingDummySuitOrder(trumpStrain?: Strain): readonly Suit[] {
+  switch (trumpStrain) {
+    case 'H':
+      return ['H', 'S', 'D', 'C'];
+    case 'D':
+      return ['D', 'C', 'H', 'S'];
+    case 'C':
+      return ['C', 'D', 'S', 'H'];
+    case 'S':
+    case 'NT':
+    default:
+      return ['S', 'H', 'C', 'D'];
+  }
+}
 
 export function createDeck(): Card[] {
   const deck: Card[] = [];
